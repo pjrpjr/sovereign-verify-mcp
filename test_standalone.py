@@ -31,6 +31,8 @@ EXPECTED_TOOLS = [
     "audit_admt_hitl",
     "verify_eu_cbam_2027",
     "verify_eu_cra_sbom_2027",
+    "verify_eu_ai_act_annex_iv",
+    "verify_eu_dora_roi",
 ]
 
 
@@ -279,7 +281,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             [sys.executable, "-W", "error::ResourceWarning", str(SERVER_SCRIPT), "--version"],
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("sovereign-verify-mcp 0.2.0", ver.stdout)
+        self.assertIn("sovereign-verify-mcp 0.3.0", ver.stdout)
         self.assertEqual(ver.stderr, "")
 
         lst = subprocess.run(
@@ -322,6 +324,19 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             cra_payload = json.loads(cra_resp["result"]["content"][0]["text"])
             self.assertTrue(cra_payload["cra_pass"])
             self.assertGreaterEqual(cra_payload["sbom_component_count"], 2)
+
+            # Gen-8 EU AI Act Annex IV & EU DORA RoI live MCP calls
+            aia_resp = client.request("tools/call", {"name": "verify_eu_ai_act_annex_iv", "arguments": {}})
+            self.assertFalse(aia_resp["result"]["isError"])
+            aia_payload = json.loads(aia_resp["result"]["content"][0]["text"])
+            self.assertTrue(aia_payload["ai_act_pass"])
+            self.assertEqual(aia_payload["annex_iv_sections_verified"], 9)
+
+            dora_resp = client.request("tools/call", {"name": "verify_eu_dora_roi", "arguments": {}})
+            self.assertFalse(dora_resp["result"]["isError"])
+            dora_payload = json.loads(dora_resp["result"]["content"][0]["text"])
+            self.assertTrue(dora_payload["dora_pass"])
+            self.assertEqual(len(dora_payload["financial_entity_lei"]), 20)
 
             list_resp = client.request("tools/list")
             tools = list_resp["result"]["tools"]
