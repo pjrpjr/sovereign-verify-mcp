@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Interactive MCP Config Generator & Live Tool Inspector (GitHub Pages)
+    url: https://pjrpjr.github.io/sovereign-verify-mcp/
+    about: Copy Claude Desktop, Cursor, Windsurf, Antigravity, and Codex MCP configs and inspect all 8 tool schemas locally.
+  - name: Try sovereign-verify-mcp on Glama MCP Directory
+    url: https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp
+    about: Browse tools, inspect quality score, and test interactively using Glama MCP Inspector.

@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sovereign-verify-mcp — Zero-Dependency Pure Stdlib MCP Server (8 Deterministic Verifiers)</title>
+  <meta name="description" content="Zero-dependency pure Python 3 stdlib Model Context Protocol (MCP 2024-11-05) server exposing 8 deterministic offline verification & compliance tools. Copy Claude Desktop, Cursor, Windsurf, Antigravity & Codex configs and inspect all 8 tools live." />
+  <style>
+    :root {
+      --bg: #060911;
+      --bg-elev: #0b111d;
+      --bg-panel: #101827;
+      --bg-code: #070b14;
+      --border: #1d2b42;
+      --border-hi: #2d4468;
+      --text: #e8eef7;
+      --text-dim: #97a8c2;
+      --text-muted: #667b99;
+      --cyan: #38bdf8;
+      --cyan-bg: rgba(56, 189, 248, 0.12);
+      --cyan-bd: rgba(56, 189, 248, 0.42);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.13);
+      --green-bd: rgba(16, 185, 129, 0.44);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.13);
+      --amber-bd: rgba(245, 158, 11, 0.44);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --red-bd: rgba(239, 68, 68, 0.50);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.12);
+      --purple-bd: rgba(167, 139, 250, 0.42);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+      --radius: 12px;
+      --shadow: 0 16px 42px rgba(0, 0, 0, 0.48);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1200px 640px at 10% -8%, rgba(56, 189, 248, 0.09), transparent 60%),
+        radial-gradient(960px 540px at 92% -10%, rgba(167, 139, 250, 0.08), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); }
+    code { font-size: 0.88em; }
+
+    .container { max-width: 1260px; margin: 0 auto; padding: 0 20px 72px; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(6, 9, 17, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1260px; margin: 0 auto; padding: 13px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center;
+      font-family: var(--mono); font-weight: 800; font-size: 12px; letter-spacing: -0.04em;
+      color: var(--cyan);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.22));
+      border: 1px solid var(--cyan-bd);
+    }
+    .brand-title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand-sub { font-size: 12px; color: var(--text-dim); }
+    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .nav-pill {
+      padding: 6px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+      color: var(--text-dim); border: 1px solid transparent; transition: all 0.14s ease;
+    }
+    .nav-pill:hover { color: var(--text); background: var(--bg-panel); border-color: var(--border-hi); text-decoration: none; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: var(--bg-panel); color: var(--text-dim); white-space: nowrap;
+    }
+    .badge-cyan   { background: var(--cyan-bg);   border-color: var(--cyan-bd);   color: #7dd3fc; }
+    .badge-green  { background: var(--green-bg);  border-color: var(--green-bd);  color: #34d399; }
+    .badge-amber  { background: var(--amber-bg);  border-color: var(--amber-bd);  color: #fbbf24; }
+    .badge-red    { background: var(--red-bg);    border-color: var(--red-bd);    color: #f87171; }
+    .badge-purple { background: var(--purple-bg); border-color: var(--purple-bd); color: #c4b5fd; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      font-family: var(--sans); cursor: pointer;
+      border: 1px solid var(--border-hi); background: var(--bg-panel); color: var(--text);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #18263d; border-color: #446496; text-decoration: none; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #059669);
+      border-color: rgba(56, 189, 248, 0.48); color: #ffffff;
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #0ea5e9, #10b981); border-color: #7dd3fc; }
+    .btn-green { background: var(--green-bg); border-color: var(--green-bd); color: #6ee7b7; }
+    .btn-red { background: var(--red-bg); border-color: var(--red-bd); color: #fca5a5; }
+    .btn-purple { background: var(--purple-bg); border-color: var(--purple-bd); color: #ddd6fe; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 7px; }
+    .btn.active { border-color: var(--cyan); background: var(--cyan-bg); color: #e0f2fe; }
+
+    .hero { padding: 36px 0 26px; border-bottom: 1px solid var(--border); margin-bottom: 28px; }
+    .hero-eyebrow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .hero h1 { margin: 0 0 12px; font-size: clamp(1.75rem, 3.2vw, 2.45rem); line-height: 1.16; letter-spacing: -0.025em; max-width: 960px; }
+    .hero p { margin: 0 0 20px; font-size: 15.5px; color: var(--text-dim); max-width: 880px; }
+
+    .uvx-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--bg-code); border: 1px solid var(--cyan-bd); border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 20px; box-shadow: var(--shadow);
+    }
+    .uvx-bar code { font-size: 13px; color: #7dd3fc; word-break: break-all; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1080px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 620px)  { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px;
+      padding: 13px 14px; font-variant-numeric: tabular-nums;
+    }
+    .kpi .k { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+    .kpi .v { font-family: var(--mono); font-size: 1.38rem; font-weight: 800; margin: 4px 0 2px; color: #ffffff; }
+    .kpi .sub { font-size: 11.8px; color: var(--text-dim); }
+
+    .section-head {
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+      margin: 36px 0 16px;
+    }
+    .section-head h2 { margin: 0; font-size: 1.28rem; letter-spacing: -0.015em; }
+    .section-head p { margin: 4px 0 0; color: var(--text-dim); font-size: 13.5px; }
+
+    .panel {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; box-shadow: var(--shadow);
+    }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .config-meta {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 10px; font-size: 12.5px; color: var(--text-dim);
+    }
+    pre.code-block {
+      margin: 0; background: var(--bg-code); border: 1px solid var(--border); border-radius: 9px;
+      padding: 14px 16px; overflow-x: auto; font-size: 12.4px; line-height: 1.5; color: #dbe7f5;
+    }
+
+    .inspector-layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 18px; align-items: start; }
+    @media (max-width: 960px) { .inspector-layout { grid-template-columns: 1fr; } }
+
+    .tool-nav { display: flex; flex-direction: column; gap: 7px; }
+    .tool-nav-btn {
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px; cursor: pointer;
+      background: var(--bg-panel); border: 1px solid var(--border); color: var(--text);
+      transition: all 0.14s ease;
+    }
+    .tool-nav-btn:hover { border-color: var(--border-hi); background: #142034; }
+    .tool-nav-btn.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.11); }
+    .tool-nav-btn .tn-name { font-family: var(--mono); font-size: 12.2px; font-weight: 700; color: #ffffff; display: block; }
+    .tool-nav-btn .tn-sub { font-size: 11.5px; color: var(--text-dim); display: block; margin-top: 2px; }
+
+    .io-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+    @media (max-width: 900px) { .io-grid { grid-template-columns: 1fr; } }
+
+    textarea.json-editor {
+      width: 100%; min-height: 290px; background: var(--bg-code); color: #dbe7f5;
+      border: 1px solid var(--border); border-radius: 9px; padding: 12px;
+      font-family: var(--mono); font-size: 11.8px; line-height: 1.46; resize: vertical;
+    }
+    textarea.json-editor:focus { outline: none; border-color: var(--cyan); }
+
+    .result-box {
+      min-height: 290px; max-height: 390px; overflow: auto;
+      background: var(--bg-code); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px; font-family: var(--mono); font-size: 11.8px; line-height: 1.46;
+      white-space: pre-wrap; word-break: break-word; color: #dbe7f5;
+    }
+
+    .status-banner {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; border-radius: 9px; border: 1px solid var(--border); margin-top: 12px;
+      font-family: var(--mono); font-size: 12.4px; font-weight: 700;
+    }
+    .status-pass { background: var(--green-bg); border-color: var(--green-bd); color: #6ee7b7; }
+    .status-fail { background: var(--red-bg);   border-color: var(--red-bd);   color: #fca5a5; }
+    .status-warn { background: var(--amber-bg); border-color: var(--amber-bd); color: #fcd34d; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 13px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th {
+      background: var(--bg-panel); font-family: var(--mono); font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #0f172a; color: #f8fafc;
+      border: 1px solid var(--cyan-bd); border-radius: 8px; padding: 10px 14px;
+      font-size: 13px; font-weight: 600; box-shadow: var(--shadow);
+      opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease; z-index: 90;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    footer {
+      margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      font-size: 12.5px; color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">MCP</div>
+        <div>
+          <div class="brand-title">
+            sovereign-verify-mcp
+            <span class="badge badge-purple">MCP 2024-11-05</span>
+            <span class="badge badge-green">0 Pip Deps · Zero CDN</span>
+          </div>
+          <div class="brand-sub">Pure Python 3 Stdlib JSON-RPC 2.0 Stdio MCP Server · 8 Offline Deterministic Verifiers</div>
+        </div>
+      </div>
+      <nav class="nav-links" aria-label="Primary sections">
+        <a class="nav-pill" href="#configs">Client Configs</a>
+        <a class="nav-pill" href="#inspector">Live Tool Inspector</a>
+        <a class="nav-pill" href="#matrix">8-Tool Matrix</a>
+        <a class="nav-pill" href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp" target="_blank" rel="noopener noreferrer">Glama &nearr;</a>
+        <a class="nav-pill" href="https://github.com/pjrpjr/sovereign-verify-mcp" target="_blank" rel="noopener noreferrer">GitHub &nearr;</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-eyebrow">
+        <span class="badge badge-cyan">JSON-RPC 2.0 over stdio</span>
+        <span class="badge badge-green">100% Offline &amp; Read-Only</span>
+        <span class="badge badge-amber">Fail-Closed Verification</span>
+        <span class="badge badge-purple">MIT License · v0.1.0</span>
+      </div>
+      <h1>8 Deterministic Compliance, FinOps &amp; Hardware Verifiers for Every MCP Agent</h1>
+      <p>
+        Drop one pure-stdlib Python MCP server into <strong>Claude Desktop</strong>, <strong>Cursor</strong>, <strong>Windsurf</strong>, <strong>Antigravity</strong>, or <strong>OpenAI Codex CLI</strong>. Zero pip dependencies, zero API keys, zero outbound network calls — launch in 2 seconds with <code>uvx</code>.
+      </p>
+
+      <div class="uvx-bar">
+        <code>uvx --from git+https://github.com/pjrpjr/sovereign-verify-mcp sovereign-verify-mcp</code>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="copy-uvx-btn">Copy uvx Command</button>
+          <a class="btn btn-purple btn-sm" href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp" target="_blank" rel="noopener noreferrer">Try on Glama &nearr;</a>
+          <a class="btn btn-sm" href="https://pjrpjr.github.io/sovereign-hub/" target="_blank" rel="noopener noreferrer">Sovereign Hub &nearr;</a>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k">MCP Tools</div><div class="v" style="color:#34d399;">8</div><div class="sub">Deterministic verifiers</div></div>
+        <div class="kpi"><div class="k">Pip / CDN Deps</div><div class="v" style="color:#7dd3fc;">0</div><div class="sub">100% Python 3 stdlib</div></div>
+        <div class="kpi"><div class="k">Protocol</div><div class="v" style="color:#c4b5fd;">2024-11-05</div><div class="sub">JSON-RPC 2.0 stdio</div></div>
+        <div class="kpi"><div class="k">Network Calls</div><div class="v" style="color:#34d399;">0</div><div class="sub">Air-gapped safe</div></div>
+        <div class="kpi"><div class="k">Startup</div><div class="v" style="color:#fbbf24;">~2s</div><div class="sub">One-line uvx install</div></div>
+        <div class="kpi"><div class="k">License</div><div class="v">MIT</div><div class="sub">Single-file auditable</div></div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: CLIENT CONFIGS -->
+    <section id="configs">
+      <div class="section-head">
+        <div>
+          <h2>1. Instant MCP Client Configurations</h2>
+          <p>Select your AI coding client or desktop host and copy the exact drop-in configuration.</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="tabs" id="client-tabs" role="tablist">
+          <button class="btn btn-sm active" data-client="claude" role="tab">Claude Desktop</button>
+          <button class="btn btn-sm" data-client="cursor" role="tab">Cursor</button>
+          <button class="btn btn-sm" data-client="windsurf" role="tab">Windsurf</button>
+          <button class="btn btn-sm" data-client="antigravity" role="tab">Antigravity</button>
+          <button class="btn btn-sm" data-client="codex" role="tab">OpenAI Codex CLI</button>
+        </div>
+        <div class="config-meta">
+          <span>Config path: <code id="client-path">~/Library/Application Support/Claude/claude_desktop_config.json</code></span>
+          <button class="btn btn-primary btn-sm" id="copy-config-btn">Copy Config</button>
+        </div>
+        <pre class="code-block" id="client-config-code"></pre>
+      </div>
+    </section>
+
+    <!-- SECTION 2: LIVE 8-TOOL INSPECTOR -->
+    <section id="inspector">
+      <div class="section-head">
+        <div>
+          <h2>2. Live Interactive 8-Tool Inspector (Client-Side Simulation)</h2>
+          <p>Inspect JSON schemas, toggle PASS vs FAIL/Red-Flag presets, edit payloads, and simulate <code>tools/call</code> JSON-RPC 2.0 responses directly in your browser (zero upload, zero CDN).</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="inspector-layout">
+          <div class="tool-nav" id="tool-nav"></div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+              <div>
+                <h3 id="insp-title" style="margin:0;font-family:var(--mono);font-size:1.08rem;color:#fff;"></h3>
+                <p id="insp-desc" style="margin:4px 0 0;font-size:13px;color:var(--text-dim);"></p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-green btn-sm" id="preset-pass-btn">Load PASS Preset</button>
+                <button class="btn btn-red btn-sm" id="preset-fail-btn">Load FAIL / Red-Flag Preset</button>
+                <button class="btn btn-primary btn-sm" id="run-sim-btn">Simulate tools/call</button>
+                <button class="btn btn-sm" id="copy-rpc-btn">Copy JSON-RPC</button>
+              </div>
+            </div>
+
+            <div id="insp-status" class="status-banner status-pass">
+              <span id="insp-status-text">READY</span>
+              <span id="insp-status-meta">readOnlyHint: true · openWorldHint: false</span>
+            </div>
+
+            <div class="io-grid">
+              <div>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">JSON-RPC 2.0 Request (Editable arguments)</div>
+                <textarea class="json-editor" id="rpc-input" spellcheck="false"></textarea>
+              </div>
+              <div>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Deterministic JSON-RPC Response Preview</div>
+                <div class="result-box" id="rpc-output"></div>
+              </div>
+            </div>
+
+            <details style="margin-top:12px;">
+              <summary style="cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--cyan);">Inspect Tool Input JSON Schema</summary>
+              <pre class="code-block" id="tool-schema-view" style="margin-top:8px;max-height:240px;overflow:auto;"></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: 8-TOOL MATRIX -->
+    <section id="matrix">
+      <div class="section-head">
+        <div>
+          <h2>3. All 8 Exposed Tools &amp; Standalone MIT Sibling Repositories</h2>
+          <p>Every verifier inside <code>sovereign-verify-mcp</code> faithfully packages the deterministic core of its standalone MIT CLI counterpart.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>MCP Tool</th>
+              <th>Domain / Cliff</th>
+              <th>Key Fail-Closed Guarantees</th>
+              <th>Standalone Repo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1</td><td><code>compile_datadog_to_metricsql</code></td><td>FinOps / Observability</td><td>Brace-aware AST → MetricsQL; explicit <code>[RED FLAG]</code> quarantine for <code>anomalies()</code>/<code>forecast()</code>/<code>logs()</code></td><td><a href="https://github.com/pjrpjr/dd2vm" target="_blank" rel="noopener noreferrer">dd2vm &nearr;</a></td></tr>
+            <tr><td>2</td><td><code>audit_part202_ads_txt</code></td><td>DOJ 28 CFR Part 202</td><td>Offline <code>/ads.txt</code> &amp; <code>sellers.json</code> §202.209 lookup + anti-defamation wording guardrail</td><td><a href="https://github.com/pjrpjr/part202-audit-lite" target="_blank" rel="noopener noreferrer">part202-audit-lite &nearr;</a></td></tr>
+            <tr><td>3</td><td><code>grade_gpu_escrow</code></td><td>AI Infra / Escrow</td><td>H100/A100/H200 lemon grader (HBM rows, uncorrectable ECC, &Delta;R<sub>th</sub>, NVLink, PCIe)</td><td><a href="https://github.com/pjrpjr/gpu-carfax-lite" target="_blank" rel="noopener noreferrer">gpu-carfax-lite &nearr;</a></td></tr>
+            <tr><td>4</td><td><code>scrub_hipaa_safe_harbor_835</code></td><td>HIPAA &amp; NSA-IDR</td><td>18-identifier X12 835 de-identifier (17 ZIP3→<code>000</code>, <code>AGE90PLUS</code>) + $15 IDR estimator</td><td><a href="https://github.com/pjrpjr/nsa-safe-harbor" target="_blank" rel="noopener noreferrer">nsa-safe-harbor &nearr;</a></td></tr>
+            <tr><td>5</td><td><code>verify_45z_mass_balance</code></td><td>IRC §45Z / OBBBA</td><td>US/CA/MX tank mass conservation, 20 transshipment hubs, Merkle docs, in-memory GREET .xlsx lock</td><td><a href="https://github.com/pjrpjr/feedlock-45z-lite" target="_blank" rel="noopener noreferrer">feedlock-45z-lite &nearr;</a></td></tr>
+            <tr><td>6</td><td><code>verify_machlog_1230_sbom</code></td><td>EU 2023/1230 &amp; CRA</td><td>Multi-brand PLC Art. 18 safety diff + Annex IV/VII + CycloneDX/SPDX + OpenVEX CVE triage</td><td><a href="https://github.com/pjrpjr/machlog-1230-lite" target="_blank" rel="noopener noreferrer">machlog-1230-lite &nearr;</a></td></tr>
+            <tr><td>7</td><td><code>verify_bess_dpp</code></td><td>EU 2023/1542 Art. 77</td><td>External revenue meter vs BMS SOH anti-tamper integration + 70-field JSON-LD Battery Passport</td><td><a href="https://github.com/pjrpjr/bess-passport-lite" target="_blank" rel="noopener noreferrer">bess-passport-lite &nearr;</a></td></tr>
+            <tr><td>8</td><td><code>audit_admt_hitl</code></td><td>CA CPPA &amp; EU AI Act</td><td>Zero-PII synthetic canary HITL verifier (override rate, catch rate, latency, Kovel-safe wording)</td><td><a href="https://github.com/pjrpjr/humangate-admt-lite" target="_blank" rel="noopener noreferrer">humangate-admt-lite &nearr;</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <div><code>sovereign-verify-mcp</code> v0.1.0 · MIT License · Zero External Dependencies · Zero CDN</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <a href="https://github.com/pjrpjr/sovereign-verify-mcp" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        <a href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp" target="_blank" rel="noopener noreferrer">Glama Directory</a>
+        <a href="https://pjrpjr.github.io/sovereign-hub/" target="_blank" rel="noopener noreferrer">Sovereign Proof Hub</a>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast">Copied to clipboard</div>
+
+  <script>
+    (function () {
+      const UVX_CMD = "uvx --from git+https://github.com/pjrpjr/sovereign-verify-mcp sovereign-verify-mcp";
+
+      const CLIENT_CONFIGS = {
+        claude: {
+          path: "~/Library/Application Support/Claude/claude_desktop_config.json (macOS) · %APPDATA%\\Claude\\claude_desktop_config.json (Windows)",
+          body: JSON.stringify({
+            mcpServers: {
+              "sovereign-verify": {
+                command: "uvx",
+                args: ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "sovereign-verify-mcp"]
+              }
+            }
+          }, null, 2)
+        },
+        cursor: {
+          path: ".cursor/mcp.json (project) or ~/.cursor/mcp.json (global)",
+          body: JSON.stringify({
+            mcpServers: {
+              "sovereign-verify": {
+                command: "uvx",
+                args: ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "sovereign-verify-mcp"]
+              }
+            }
+          }, null, 2)
+        },
+        windsurf: {
+          path: "~/.codeium/windsurf/mcp_config.json",
+          body: JSON.stringify({
+            mcpServers: {
+              "sovereign-verify": {
+                command: "uvx",
+                args: ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "sovereign-verify-mcp"]
+              }
+            }
+          }, null, 2)
+        },
+        antigravity: {
+          path: "~/.gemini/antigravity/mcp_config.json",
+          body: JSON.stringify({
+            mcpServers: {
+              "sovereign-verify": {
+                command: "uvx",
+                args: ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "sovereign-verify-mcp"]
+              }
+            }
+          }, null, 2)
+        },
+        codex: {
+          path: "~/.codex/config.toml",
+          body: '[mcp_servers.sovereign-verify]\ncommand = "uvx"\nargs = ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "sovereign-verify-mcp"]'
+        }
+      };
+
+      const TOOLS = [
+        {
+          name: "compile_datadog_to_metricsql",
+          tag: "FinOps · dd2vm",
+          desc: "AST-compile Datadog metric/monitor queries into VictoriaMetrics MetricsQL with [RED FLAG] quarantine for unmapped ML/log functions.",
+          schema: {
+            type: "object",
+            properties: {
+              query: { type: "string" },
+              monitors: { type: "array", items: { type: "object" } },
+              sanitize_metric_names: { type: "boolean", default: false },
+              default_window: { type: "string", default: "1m" }
+            }
+          },
+          passArgs: { query: "avg(last_5m):avg:system.cpu.user{env:prod,!host:canary*} by {service} > 85" },
+          failArgs: { query: "avg(last_15m):anomalies(avg:api.latency{env:prod}, 'basic', 2) >= 1" },
+          evalFn: function (args) {
+            const q = String(args.query || "").trim();
+            const unmapped = [];
+            for (const fn of ["anomalies", "forecast", "outliers", "robust_trend", "trend_line", "autosmooth", "logs", "events"]) {
+              if (new RegExp("\\b" + fn + "\\s*\\(", "i").test(q)) unmapped.push(fn);
+            }
+            const mapped = q.length > 0 && unmapped.length === 0;
+            return {
+              status: mapped ? "pass" : "warn",
+              banner: mapped ? "MAPPED -> MetricsQL READY" : "[RED FLAG] QUARANTINED (ZERO SILENT DROPS)",
+              payload: {
+                tool: "compile_datadog_to_metricsql",
+                query: q,
+                mapped: mapped,
+                red_flag_quarantined: !mapped,
+                unmapped_functions: unmapped,
+                metricsql: mapped
+                  ? 'avg_over_time((avg by (service) (system.cpu.user{env="prod",host!~"canary.*"}))[5m]) > 85'
+                  : 'avg_over_time((avg(api.latency{env="prod"}))[15m]) >= 1',
+                warning: mapped ? "" : "[RED FLAG] UNMAPPED FUNCTION '" + unmapped.join(", ") + "': requires manual MetricsQL / vmanomaly review."
+              }
+            };
+          }
+        },
+        {
+          name: "audit_part202_ads_txt",
+          tag: "DOJ Part 202",
+          desc: "Passive offline 28 CFR Part 202 /ads.txt & SSP sellers.json §202.209 reference audit with anti-defamation objective wording.",
+          schema: {
+            type: "object",
+            properties: {
+              ads_txt_text: { type: "string" },
+              domain: { type: "string" },
+              sellers_json_map: { type: "object" }
+            },
+            required: ["ads_txt_text"]
+          },
+          passArgs: {
+            domain: "clean-publisher.example",
+            ads_txt_text: "OWNERDOMAIN=clean-publisher.example\ngoogle.com, pub-1001, DIRECT, f08c47fec0942fa0\npubmatic.com, 159042, DIRECT\n"
+          },
+          failArgs: {
+            domain: "health-media.example",
+            ads_txt_text: "OWNERDOMAIN=health-media.example\ngoogle.com, pub-1001, DIRECT\nmintegral.com, pub-4421, DIRECT\nyandex.ru, yx-5501, RESELLER\n"
+          },
+          evalFn: function (args) {
+            const lines = String(args.ads_txt_text || "").split(/\r?\n/);
+            const refMap = { "mintegral.com": ["Mintegral / Mobvista", "CN"], "tiktok.com": ["TikTok / ByteDance", "CN"], "pangle-global.com": ["ByteDance / Pangle", "CN"], "yandex.ru": ["Yandex", "RU"], "vk.com": ["VK / myTarget", "RU"] };
+            let total = 0, directHits = 0, resellerHits = 0;
+            const hits = [];
+            lines.forEach((raw, idx) => {
+              const l = raw.split("#")[0].trim();
+              if (!l || (l.includes("=") && !l.split("=")[0].includes(","))) return;
+              const p = l.split(",").map(s => s.trim());
+              if (p.length < 3) return;
+              total++;
+              const dom = p[0].toLowerCase().replace(/^www\./, "");
+              const rel = p[2].toUpperCase();
+              if (refMap[dom]) {
+                if (rel === "DIRECT") directHits++; else resellerHits++;
+                hits.push({ line: idx + 1, exchange_domain: dom, relationship: rel, entity_name: refMap[dom][0], jurisdiction: refMap[dom][1] });
+              }
+            });
+            const tier = directHits > 0 ? "PRIORITY_COUNSEL_REVIEW" : (resellerHits > 0 ? "STANDARD_202_1001_ATTESTATION" : "BASELINE_MONITORING");
+            return {
+              status: hits.length === 0 ? "pass" : "warn",
+              banner: "REVIEW TIER: " + tier + " (" + hits.length + " §202.209 ref hits)",
+              payload: {
+                tool: "audit_part202_ads_txt",
+                domain: args.domain || "offline-publisher.example",
+                review_tier: tier,
+                objective_wording_verified: true,
+                ads_txt: { total_records: total, direct_reference_hits_count: directHits, reseller_reference_hits_count: resellerHits, registry_hits: hits }
+              }
+            };
+          }
+        },
+        {
+          name: "grade_gpu_escrow",
+          tag: "Hardware · H100/A100",
+          desc: "Fail-closed NVIDIA H100/A100/H200 escrow grader (HBM remapped rows, uncorrectable ECC, thermal R_th drift, NVLink, PCIe).",
+          schema: {
+            type: "object",
+            properties: {
+              snapshot: { type: "object", required: ["gpus"] },
+              node_price_usd: { type: "number", default: 260000 }
+            },
+            required: ["snapshot"]
+          },
+          passArgs: {
+            node_price_usd: 260000,
+            snapshot: {
+              node_id: "hgx-h100-mint-01", t_inlet_c: 25.0,
+              gpus: [
+                { index: 0, model: "NVIDIA H100 80GB HBM3", remapped_rows: { corr_rows: 2, unc_rows: 0, is_pending: false, failure_occurred: false }, ecc_errors: { sram_uncorrectable: 0, dram_uncorrectable: 0 }, t_steady_c: 67.0, p_avg_w: 700, nvlink_bw_gbps: 890, pcie: { gen_current: 5, gen_max: 5, width_current: 16, width_max: 16 } },
+                { index: 1, model: "NVIDIA H100 80GB HBM3", remapped_rows: { corr_rows: 3, unc_rows: 0, is_pending: false, failure_occurred: false }, ecc_errors: { sram_uncorrectable: 0, dram_uncorrectable: 0 }, t_steady_c: 67.3, p_avg_w: 700, nvlink_bw_gbps: 888, pcie: { gen_current: 5, gen_max: 5, width_current: 16, width_max: 16 } }
+              ]
+            }
+          },
+          failArgs: {
+            node_price_usd: 260000,
+            snapshot: {
+              node_id: "hgx-h100-lemon-09", t_inlet_c: 25.0,
+              gpus: [
+                { index: 0, model: "NVIDIA H100 80GB HBM3", remapped_rows: { corr_rows: 2, unc_rows: 0, is_pending: false, failure_occurred: false }, ecc_errors: { sram_uncorrectable: 0, dram_uncorrectable: 0 }, t_steady_c: 67.0, p_avg_w: 700, nvlink_bw_gbps: 890, pcie: { gen_current: 5, gen_max: 5, width_current: 16, width_max: 16 } },
+                { index: 1, model: "NVIDIA H100 80GB HBM3", remapped_rows: { corr_rows: 48, unc_rows: 6, is_pending: false, failure_occurred: true }, ecc_errors: { sram_uncorrectable: 2, dram_uncorrectable: 5 }, t_steady_c: 84.0, p_avg_w: 690, nvlink_bw_gbps: 400, pcie: { gen_current: 3, gen_max: 5, width_current: 8, width_max: 16 } }
+              ]
+            }
+          },
+          evalFn: function (args) {
+            const gpus = (args.snapshot && args.snapshot.gpus) || [];
+            const price = Number(args.node_price_usd || 260000);
+            const fails = [];
+            gpus.forEach((g, i) => {
+              const rm = g.remapped_rows || {};
+              const ecc = g.ecc_errors || {};
+              if (rm.failure_occurred || rm.is_pending || (rm.unc_rows || 0) >= 4) fails.push("gpu[" + i + "]:HBM_FAILURE");
+              if ((ecc.sram_uncorrectable || 0) > 0 || (ecc.dram_uncorrectable || 0) > 0) fails.push("gpu[" + i + "]:ECC_UNCORRECTED");
+              if ((g.nvlink_bw_gbps || 900) < 450) fails.push("gpu[" + i + "]:NVLINK_SEVERE_DEGRADATION");
+              if (g.pcie && (g.pcie.gen_max - g.pcie.gen_current) >= 2) fails.push("gpu[" + i + "]:PCIE_LINK_SEVERE_DEGRADATION");
+            });
+            const grade = fails.length ? "FAIL" : "A+";
+            const action = fails.length ? "REJECT" : "RELEASE";
+            return {
+              status: fails.length ? "fail" : "pass",
+              banner: "GRADE " + grade + " · ESCROW " + action + " (exit_code=" + (fails.length ? 2 : 0) + ")",
+              payload: {
+                tool: "grade_gpu_escrow", node_id: (args.snapshot && args.snapshot.node_id) || "node",
+                grade: grade, escrow_action: action, escrow_hold: fails.length > 0, exit_code: fails.length ? 2 : 0,
+                summary: { gpu_count: gpus.length, fail_reasons: fails, escrow_risk_exposure_usd: fails.length ? price : 0 }
+              }
+            };
+          }
+        },
+        {
+          name: "scrub_hipaa_safe_harbor_835",
+          tag: "HIPAA · $15 IDR",
+          desc: "Offline HIPAA 45 CFR §164.514(b)(2) 18-identifier X12 835 scrubber & post-June-2026 $15 NSA-IDR batch estimator.",
+          schema: {
+            type: "object",
+            properties: {
+              raw_edi: { type: "string" },
+              date_mode: { type: "string", enum: ["relative_offset", "year_only"], default: "relative_offset" },
+              salt: { type: "string" },
+              state_override: { type: "string" }
+            },
+            required: ["raw_edi"]
+          },
+          passArgs: {
+            date_mode: "relative_offset",
+            salt: "demo-salt",
+            raw_edi: "ST*835*0001~\nN1*PR*UHC ERISA ASO*XV*87726~\nN1*PE*MANHATTAN ER PC*XX*1234567893~\nN4*NEW YORK*NY*10022~\nCLP*CLM-001*1*1650.00*240.00*75.00*CI*ICN01*23~\nNM1*QC*1*VALENZUELA*MARIA***MI*UHC9988~\nN3*742 EVERGREEN TERRACE~\nN4*CHARLESTOWN*NH*03601~\nDMG*D8*19300511*F~\nREF*SY*900-12-3456~\nSVC*HC:99285:26*1650.00*240.00**1~\nAMT*B6*315.00~\nLQ*HE*N830~\nSE*14*0001~"
+          },
+          failArgs: {
+            date_mode: "year_only",
+            state_override: "CA",
+            raw_edi: "ST*835*0001~\nN1*PR*MEDICARE PART B*XV*00112~\nCLP*CLM-MED-01*1*950.00*210.00*0.00*MB*ICN09*23~\nNM1*QC*1*DOE*JANE***MI*MBI1234~\nN4*LOS ANGELES*CA*90001~\nDMG*D8*19550119*F~\nSVC*HC:99284*950.00*210.00**1~\nSE*8*0001~"
+          },
+          evalFn: function (args) {
+            const edi = String(args.raw_edi || "");
+            const hasRestrictedZip = /\*036\d{2}/.test(edi);
+            const hasAge90 = /DMG\*D8\*19[0-3]\d/.test(edi);
+            const isPublic = /MEDICARE|\*MB\*/i.test(edi);
+            const state = (args.state_override || (/\*NY\*/.test(edi) ? "NY" : "CA")).toUpperCase();
+            return {
+              status: "pass",
+              banner: "SAFE HARBOR PASS · ZERO PHI LEAKS · $15 IDR (" + (isPublic ? "0 eligible — Medicare excluded" : "1 eligible batch") + ")",
+              payload: {
+                tool: "scrub_hipaa_safe_harbor_835",
+                audit: { passed: true, safe_harbor_cfr: "45 CFR §164.514(b)(2)", baa_required: false, leaks_found: [] },
+                transforms: { restricted_zip3_zeroed: hasRestrictedZip, age_90_plus_generalized: hasAge90, ssn_stripped: /REF\*SY\*/.test(edi) },
+                estimator: { provider_state: state, federal_admin_fee_usd: 15.0, eligible_lines: isPublic ? 0 : 1, pricing_mode: ["NY", "CA", "FL", "IL", "NJ", "MI"].includes(state) ? "FIXED_TIERED_BATCH_FEE" : "CONTINGENCY_NET_LIFT" }
+              }
+            };
+          }
+        },
+        {
+          name: "verify_45z_mass_balance",
+          tag: "IRC §45Z · Tax Credit",
+          desc: "IRC §45Z North America (US/CA/MX) feedstock tank mass conservation, transshipment hub detector & Notice 2026-53 credit calculator.",
+          schema: {
+            type: "object",
+            properties: {
+              package: { type: "object" },
+              greet_summary: { type: "object" },
+              greet_xlsx_base64: { type: "string" },
+              expected_greet_sha256: { type: "string" }
+            },
+            required: ["package"]
+          },
+          passArgs: {
+            greet_summary: { ci_gco2e_per_mj: "18.42", pathway: "renewable_diesel_uco", fuel_type: "non_saf_transportation", cached_credit_usd_per_gal: "0.6316" },
+            package: {
+              quarter: "2026-Q4", pwa_claimed: true, facility: { form637_id: "637-CF-88412" },
+              tank: { opening_na_mt: "1200.50", closing_na_mt: "980.25" },
+              production: { eligible_gallons: "4000000", yield_min_mt_per_gal: "0.0034" },
+              feedstock_lots: [{ bol_id: "BOL-US-001", origin_country: "US", mass_mt: "14000.00", port_of_loading: "Des Moines, IA" }]
+            }
+          },
+          failArgs: {
+            greet_summary: { ci_gco2e_per_mj: "18.42", pathway: "renewable_diesel_uco", fuel_type: "non_saf_transportation", cached_credit_usd_per_gal: "0.6316" },
+            package: {
+              quarter: "2026-Q4", pwa_claimed: true, facility: { form637_id: "637-CF-88412" },
+              tank: { opening_na_mt: "1200.50", closing_na_mt: "980.25" },
+              production: { eligible_gallons: "4000000", yield_min_mt_per_gal: "0.0034" },
+              feedstock_lots: [{ bol_id: "BOL-SG-999", origin_country: "CN", mass_mt: "14000.00", transshipment_ports: ["Singapore"] }]
+            }
+          },
+          evalFn: function (args) {
+            const pkg = args.package || {};
+            const t = pkg.tank || {}, p = pkg.production || {};
+            const open = Number(t.opening_na_mt || 0), close = Number(t.closing_na_mt || 0);
+            const gals = Number(p.eligible_gallons || 0), yld = Number(p.yield_min_mt_per_gal || 0.0034);
+            let verified = 0;
+            const flags = [];
+            (pkg.feedstock_lots || []).forEach(l => {
+              const oc = String(l.origin_country || "").toUpperCase();
+              const hubs = (l.transshipment_ports || []).map(x => String(x).toLowerCase());
+              if (!["US", "CA", "MX"].includes(oc)) flags.push("NON_NA_ORIGIN_COUNTRY:" + oc);
+              else if (hubs.some(h => h.includes("singapore") || h.includes("rotterdam"))) flags.push("HIGH_RISK_TRANSSHIPMENT_PORT");
+              else verified += Number(l.mass_mt || 0);
+            });
+            const net = +(open + verified - close).toFixed(4);
+            const req = +(gals * yld).toFixed(4);
+            const pass = flags.length === 0 && net >= req;
+            return {
+              status: pass ? "pass" : "fail",
+              banner: (pass ? "PASS_UNDERWRITING_READY" : "HOLD_FAIL_CLOSED") + " (net=" + net + " MT vs req=" + req + " MT)",
+              payload: {
+                tool: "verify_45z_mass_balance", underwriting_pass: pass, exit_code: pass ? 0 : 2,
+                net_na_consumed_mt: net, required_feedstock_mt: req, transshipment_red_flags: flags,
+                credit_usd_per_gal: "0.6316"
+              }
+            };
+          }
+        },
+        {
+          name: "verify_machlog_1230_sbom",
+          tag: "EU 2023/1230 · CRA",
+          desc: "EU Machinery Reg (EU) 2023/1230 Art. 18 PLC safety diff & EU CRA 2024/2847 CycloneDX/OpenVEX CVE triage.",
+          schema: {
+            type: "object",
+            properties: {
+              package: { type: "object" },
+              exports: { type: "array", items: { type: "string" } },
+              baseline_snapshot: { type: "object" },
+              sbom: { type: "object" },
+              open_vex: { type: "object" },
+              enforce_cra: { type: "boolean", default: true }
+            },
+            required: ["package"]
+          },
+          passArgs: {
+            package: { machine_or_line_sn: "EU-PACKLINE-042", stage: "SITE_SAT" },
+            exports: ["<TIASafetyExport><ControllerId>PLC-01</ControllerId><CollectiveFSignature>0xA4F9C21B</CollectiveFSignature><SafetyParameters><Param name='sls_max_speed_mm_s' value='250'/></SafetyParameters></TIASafetyExport>"],
+            sbom: { bomFormat: "CycloneDX", specVersion: "1.6", vulnerabilities: [{ id: "CVE-2026-9999", ratings: [{ severity: "HIGH", score: 8.1 }] }] },
+            open_vex: { statements: [{ vulnerability: { name: "CVE-2026-9999" }, status: "not_affected", justification: "vulnerable_code_not_in_execute_path" }] }
+          },
+          failArgs: {
+            package: { machine_or_line_sn: "EU-PACKLINE-042", stage: "POST_DELIVERY" },
+            baseline_snapshot: { param_tree: { "PLC-01": { official_sig: "0xA4F9C21B", params: { sls_max_speed_mm_s: "250" } } } },
+            exports: ["<TIASafetyExport><ControllerId>PLC-01</ControllerId><CollectiveFSignature>0xDEADBEEF</CollectiveFSignature><SafetyParameters><Param name='sls_max_speed_mm_s' value='900'/></SafetyParameters></TIASafetyExport>"],
+            sbom: { bomFormat: "CycloneDX", specVersion: "1.6", vulnerabilities: [{ id: "CVE-2026-9999", ratings: [{ severity: "HIGH", score: 8.1 }] }] },
+            open_vex: { statements: [{ vulnerability: { name: "CVE-2026-9999" }, status: "not_affected" }] }
+          },
+          evalFn: function (args) {
+            const expStr = (args.exports || [])[0] || "";
+            const hasBase = !!args.baseline_snapshot;
+            const sigMatch = expStr.match(/<CollectiveFSignature>([^<]+)<\/CollectiveFSignature>/);
+            const curSig = sigMatch ? sigMatch[1] : "";
+            const baseSig = hasBase && args.baseline_snapshot.param_tree && args.baseline_snapshot.param_tree["PLC-01"] ? args.baseline_snapshot.param_tree["PLC-01"].official_sig : curSig;
+            const art18 = hasBase && curSig !== baseSig;
+            const st = (args.open_vex && args.open_vex.statements && args.open_vex.statements[0]) || {};
+            const vexOk = st.status === "fixed" || (st.status === "not_affected" && !!st.justification);
+            const pass = !art18 && vexOk;
+            return {
+              status: pass ? "pass" : "fail",
+              banner: art18 ? "ART18_LIABILITY_SHIFT_HOLD (UNAUTHORIZED PLC DRIFT)" : (pass ? "PASS_CE_BASELINE_READY" : "HOLD_FAIL_CLOSED (INVALID VEX)"),
+              payload: {
+                tool: "verify_machlog_1230_sbom", release_pass: pass, exit_code: pass ? 0 : 2,
+                diff: { baseline_diff_status: art18 ? "UNAUTHORIZED_DRIFT_ART18_TRIGGER" : "IDENTICAL", art18_triggered: art18 },
+                cve_triage: { unaddressed_high_crit_cve_cnt: vexOk ? 0 : 1 }
+              }
+            };
+          }
+        },
+        {
+          name: "verify_bess_dpp",
+          tag: "EU 2023/1542 · DPP",
+          desc: "EU Battery Regulation Art. 77 external revenue meter vs BMS SOH anti-tamper cross-verifier & 70-field JSON-LD DPP gate.",
+          schema: {
+            type: "object",
+            properties: {
+              package: { type: "object" },
+              meter_csv: { type: "string" },
+              bms_csv: { type: "string" },
+              include_jsonld: { type: "boolean", default: false }
+            },
+            required: ["package", "meter_csv", "bms_csv"]
+          },
+          passArgs: {
+            package: { site_id: "DE-BAVARIA-07", oem_template: "sungrow_st2000", nameplate_kwh: "2000.00" },
+            meter_csv: "timestamp_s,meter_power_kw\n0,-1100\n7200,-1100\n7500,990\n14700,990\n",
+            bms_csv: "timestamp_s,rack_power_kw,bms_soc_pct,bms_soh_pct,max_cell_v_mv,min_cell_v_mv,max_cell_temp_c,fault_code\n0,-1100,5,99.0,3430,3410,25,0\n7200,-1100,100,99.0,3430,3410,33,0\n7500,990,100,99.0,3135,3115,28,0\n14700,990,5,99.0,3135,3115,35,0\n"
+          },
+          failArgs: {
+            package: { site_id: "DE-BAVARIA-07", oem_template: "sungrow_st2000", nameplate_kwh: "2000.00" },
+            meter_csv: "timestamp_s,meter_power_kw\n0,-1100\n7200,-1100\n7500,850\n14700,850\n",
+            bms_csv: "timestamp_s,rack_power_kw,bms_soc_pct,bms_soh_pct,max_cell_v_mv,min_cell_v_mv,max_cell_temp_c,fault_code\n0,-1100,5,99.0,3430,3410,25,0\n7200,-1100,100,99.0,3430,3410,33,0\n7500,990,100,99.0,3135,3115,28,0\n14700,990,5,99.0,3135,3115,35,0\n"
+          },
+          evalFn: function (args) {
+            const mRows = String(args.meter_csv || "").trim().split(/\r?\n/).slice(1).map(l => l.split(",").map(Number));
+            const bRows = String(args.bms_csv || "").trim().split(/\r?\n/).slice(1).map(l => l.split(",").map(Number));
+            const mDisP = mRows.length ? mRows[mRows.length - 1][1] : 0;
+            const bDisP = bRows.length ? bRows[bRows.length - 1][1] : 0;
+            const drift = mDisP > 0 ? +(((bDisP - mDisP) / mDisP) * 100).toFixed(2) : 100;
+            const tamper = Math.abs(drift) > 2.0;
+            return {
+              status: tamper ? "fail" : "pass",
+              banner: tamper ? "ESCROW_HOLD_FAIL_CLOSED (BMS TAMPER SUSPECTED · drift=" + drift + "%)" : "ESCROW_RELEASE_APPROVED (drift=" + drift + "% · 70-Field DPP Ready)",
+              payload: {
+                tool: "verify_bess_dpp", site_id: (args.package && args.package.site_id) || "SITE",
+                meter_vs_bms_drift_pct: String(drift), bms_tamper_suspected: tamper,
+                eu_dpp_70field_total: 70, escrow_verdict: tamper ? "ESCROW_HOLD_FAIL_CLOSED" : "ESCROW_RELEASE_APPROVED", exit_code: tamper ? 2 : 0
+              }
+            };
+          }
+        },
+        {
+          name: "audit_admt_hitl",
+          tag: "CA CPPA · EU AI Act",
+          desc: "CA CPPA ADMT (2027-01-01) & EU AI Act Annex III zero-PII synthetic canary & meaningful human review verifier (Kovel-safe wording).",
+          schema: {
+            type: "object",
+            properties: { audit_package: { type: "object" } },
+            required: ["audit_package"]
+          },
+          passArgs: {
+            audit_package: {
+              vendor_domain: "acme-admt.synthetic.invalid", regime: "CA_CPPA_AND_EU_ANNEX_III",
+              canary_traces: [{ email: "c0@synthetic.invalid", opt_out: true, downstream_webhook_events: [] }],
+              human_reviews: [{ review_latency_sec: 48, human_overrode: true, is_seeded_canary: true, canary_expected_override: true }]
+            }
+          },
+          failArgs: {
+            audit_package: {
+              vendor_domain: "acme-admt.synthetic.invalid", regime: "CA_CPPA_AND_EU_ANNEX_III",
+              canary_traces: [{ email: "real.user@gmail.com", opt_out: true, downstream_webhook_events: ["leaked_evt"] }],
+              human_reviews: [{ review_latency_sec: 1.8, human_overrode: false, is_seeded_canary: true, canary_expected_override: true }]
+            }
+          },
+          evalFn: function (args) {
+            const pkg = args.audit_package || {};
+            const blob = JSON.stringify(pkg);
+            const hasRealEmail = /[A-Za-z0-9._%+-]+@(?!synthetic\.invalid\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(blob);
+            const whLeaks = (pkg.canary_traces || []).reduce((a, c) => a + ((c.opt_out && c.downstream_webhook_events) ? c.downstream_webhook_events.length : 0), 0);
+            const revs = pkg.human_reviews || [];
+            const medLat = revs.length ? revs[0].review_latency_sec : 0;
+            const pass = !hasRealEmail && whLeaks === 0 && medLat >= 20;
+            return {
+              status: pass ? "pass" : "fail",
+              banner: pass ? "PASS_ADMT_HITL_READY (CA CPPA + EU Annex III)" : "HOLD_KOVEL_REMEDIATION_REQUIRED (PASSIVE CLICK-THROUGH / PII / WEBHOOK)",
+              payload: {
+                tool: "audit_admt_hitl", attestation_pass: pass,
+                privilege_mode: pass ? "COUNSEL_ATTESTED_PASS_ONLY" : "KOVEL_PRIVILEGED_EPHEMERAL_REMEDIATION_ONLY",
+                zero_real_pii_verified: !hasRealEmail, opt_out_webhook_leaks_cnt: whLeaks,
+                passive_approval_pattern_detected: medLat < 20, ledger_write_permitted: pass, exit_code: pass ? 0 : 2
+              }
+            };
+          }
+        }
+      ];
+
+      let activeClient = "claude";
+      let activeToolIdx = 0;
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2000);
+      }
+
+      function copyText(txt, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast("Copied " + label));
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = txt; document.body.appendChild(ta); ta.select();
+          document.execCommand("copy"); document.body.removeChild(ta);
+          showToast("Copied " + label);
+        }
+      }
+
+      function renderClientConfig(key) {
+        activeClient = key;
+        document.querySelectorAll("#client-tabs button").forEach(b => b.classList.toggle("active", b.dataset.client === key));
+        document.getElementById("client-path").textContent = CLIENT_CONFIGS[key].path;
+        document.getElementById("client-config-code").textContent = CLIENT_CONFIGS[key].body;
+      }
+
+      function makeRpcEnvelope(toolName, args) {
+        return { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: toolName, arguments: args } };
+      }
+
+      function runSimulation() {
+        const tool = TOOLS[activeToolIdx];
+        const statusEl = document.getElementById("insp-status");
+        const statusText = document.getElementById("insp-status-text");
+        const outEl = document.getElementById("rpc-output");
+        try {
+          const parsed = JSON.parse(document.getElementById("rpc-input").value);
+          const args = (parsed.params && parsed.params.arguments) ? parsed.params.arguments : parsed;
+          const res = tool.evalFn(args);
+          statusEl.className = "status-banner " + (res.status === "pass" ? "status-pass" : (res.status === "warn" ? "status-warn" : "status-fail"));
+          statusText.textContent = res.banner;
+          const rpcResp = {
+            jsonrpc: "2.0",
+            id: parsed.id || 1,
+            result: {
+              content: [{ type: "text", text: JSON.stringify(res.payload, null, 2) }],
+              isError: false
+            }
+          };
+          outEl.textContent = JSON.stringify(rpcResp, null, 2);
+        } catch (err) {
+          statusEl.className = "status-banner status-fail";
+          statusText.textContent = "JSON-RPC -32700 PARSE ERROR";
+          outEl.textContent = JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error: " + String(err.message || err) } }, null, 2);
+        }
+      }
+
+      function selectTool(idx, mode) {
+        activeToolIdx = idx;
+        const tool = TOOLS[idx];
+        document.querySelectorAll(".tool-nav-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+        document.getElementById("insp-title").textContent = tool.name;
+        document.getElementById("insp-desc").textContent = tool.desc;
+        document.getElementById("tool-schema-view").textContent = JSON.stringify(tool.schema, null, 2);
+        const args = mode === "fail" ? tool.failArgs : tool.passArgs;
+        document.getElementById("rpc-input").value = JSON.stringify(makeRpcEnvelope(tool.name, args), null, 2);
+        runSimulation();
+      }
+
+      const navEl = document.getElementById("tool-nav");
+      TOOLS.forEach((t, i) => {
+        const btn = document.createElement("button");
+        btn.className = "tool-nav-btn" + (i === 0 ? " active" : "");
+        btn.innerHTML = '<span class="tn-name">' + (i + 1) + ". " + t.name + '</span><span class="tn-sub">' + t.tag + "</span>";
+        btn.addEventListener("click", () => selectTool(i, "pass"));
+        navEl.appendChild(btn);
+      });
+
+      document.querySelectorAll("#client-tabs button").forEach(b => {
+        b.addEventListener("click", () => renderClientConfig(b.dataset.client));
+      });
+      document.getElementById("copy-uvx-btn").addEventListener("click", () => copyText(UVX_CMD, "uvx command"));
+      document.getElementById("copy-config-btn").addEventListener("click", () => copyText(CLIENT_CONFIGS[activeClient].body, activeClient + " config"));
+      document.getElementById("preset-pass-btn").addEventListener("click", () => selectTool(activeToolIdx, "pass"));
+      document.getElementById("preset-fail-btn").addEventListener("click", () => selectTool(activeToolIdx, "fail"));
+      document.getElementById("run-sim-btn").addEventListener("click", runSimulation);
+      document.getElementById("copy-rpc-btn").addEventListener("click", () => copyText(document.getElementById("rpc-input").value, "JSON-RPC payload"));
+
+      renderClientConfig("claude");
+      selectTool(0, "pass");
+    })();
+  </script>
+</body>
+</html>

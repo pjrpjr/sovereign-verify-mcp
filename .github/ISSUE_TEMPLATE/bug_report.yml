@@ -1,0 +1,34 @@
+name: Bug Report
+description: Report a JSON-RPC 2.0 MCP protocol, schema, or deterministic verifier bug
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Affected Tool or Transport
+      options:
+        - MCP stdio JSON-RPC 2.0 transport
+        - compile_datadog_to_metricsql
+        - audit_part202_ads_txt
+        - grade_gpu_escrow
+        - scrub_hipaa_safe_harbor_835
+        - verify_45z_mass_balance
+        - verify_machlog_1230_sbom
+        - verify_bess_dpp
+        - audit_admt_hitl
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Issue Description & Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Synthetic Reproducer (JSON-RPC tools/call payload)
+      description: Include only synthetic / anonymized inputs (zero real PHI/PII).
+    validations:
+      required: true

@@ -1,0 +1,19 @@
+name: Feature / Verifier Request
+description: Propose a new deterministic stdlib verification tool or MCP client integration improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Proposed Deterministic Verification Capability
+      description: Describe the rule/standard, fail-closed checks, and zero-dependency stdlib feasibility.
+    validations:
+      required: true
+  - type: textarea
+    id: client
+    attributes:
+      label: Target MCP Client(s)
+      placeholder: Claude Desktop, Cursor, Windsurf, Antigravity, OpenAI Codex CLI, MCP Inspector
+    validations:
+      required: false
