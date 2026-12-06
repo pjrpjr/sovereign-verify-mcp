@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.pjrpjr/sovereign-verify-mcp",
+  "description": "Zero-dependency pure Python stdlib MCP server exposing 10 deterministic offline verification & 2026-2028 regulatory compliance tools (Datadog-to-MetricsQL, DOJ Part 202, GPU Escrow, HIPAA Safe Harbor 835/NSA IDR, IRC 45Z, EU Machinery 2023/1230, EU BESS DPP, CA CPPA ADMT, EU CBAM 2027, EU CRA 2024/2847 SBOM).",
+  "repository": {
+    "url": "https://github.com/pjrpjr/sovereign-verify-mcp",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "websiteUrl": "https://pjrpjr.github.io/sovereign-verify-mcp/",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "sovereign-verify-mcp",
+      "version": "0.2.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

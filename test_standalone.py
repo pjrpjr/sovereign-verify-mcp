@@ -29,6 +29,8 @@ EXPECTED_TOOLS = [
     "verify_machlog_1230_sbom",
     "verify_bess_dpp",
     "audit_admt_hitl",
+    "verify_eu_cbam_2027",
+    "verify_eu_cra_sbom_2027",
 ]
 
 
@@ -277,7 +279,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             [sys.executable, "-W", "error::ResourceWarning", str(SERVER_SCRIPT), "--version"],
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("sovereign-verify-mcp 0.1.0", ver.stdout)
+        self.assertIn("sovereign-verify-mcp 0.2.0", ver.stdout)
         self.assertEqual(ver.stderr, "")
 
         lst = subprocess.run(
@@ -303,6 +305,23 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             client.notify("notifications/initialized")
             ping_resp = client.request("ping")
             self.assertEqual(ping_resp["result"], {})
+
+            self.assertEqual(client.request("prompts/list")["result"], {"prompts": []})
+            self.assertEqual(client.request("resources/list")["result"], {"resources": []})
+            self.assertEqual(client.request("resources/templates/list")["result"], {"resourceTemplates": []})
+
+            # Gen-7 CBAM 2027 & CRA 2027 live MCP calls
+            cbam_resp = client.request("tools/call", {"name": "verify_eu_cbam_2027", "arguments": {}})
+            self.assertFalse(cbam_resp["result"]["isError"])
+            cbam_payload = json.loads(cbam_resp["result"]["content"][0]["text"])
+            self.assertTrue(cbam_payload["cbam_pass"])
+            self.assertEqual(cbam_payload["surrender_deadline"], "2027-09-30")
+
+            cra_resp = client.request("tools/call", {"name": "verify_eu_cra_sbom_2027", "arguments": {}})
+            self.assertFalse(cra_resp["result"]["isError"])
+            cra_payload = json.loads(cra_resp["result"]["content"][0]["text"])
+            self.assertTrue(cra_payload["cra_pass"])
+            self.assertGreaterEqual(cra_payload["sbom_component_count"], 2)
 
             list_resp = client.request("tools/list")
             tools = list_resp["result"]["tools"]

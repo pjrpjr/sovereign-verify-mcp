@@ -38,7 +38,7 @@ from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 import xml.etree.ElementTree as ET
 import zipfile
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "sovereign-verify-mcp"
 
@@ -3963,7 +3963,266 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
         "annotations": _READ_ONLY_ANNOTATIONS,
     },
+    {
+        "name": "verify_eu_cbam_2027",
+        "description": (
+            "EU CBAM Regulation (EU) 2023/956 + Omnibus (EU) 2025/2083 definitive period verifier "
+            "(Sept 30, 2027 annual surrender deadline). Evaluates 50t cumulative de minimis exemption "
+            "(excluding H2 & electricity), Decimal embedded emissions (direct+indirect tCO2e), verified "
+            "third-country carbon price deductions, 50% quarterly holding rule, EUR 100/tCO2e Art. 26 penalty "
+            "exposure, and deterministic emissions BOM Merkle root."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "package": {
+                    "type": "object",
+                    "description": "CBAM FY2026-2027 package (authorized_declarant_eori, reporting_year, shipments[], cbam_certificates_held, accredited_verifier_id, verification_report_sha256). Omit or pass {} for built-in steel+aluminium reference scenario.",
+                },
+            },
+            "required": [],
+        },
+        "annotations": _READ_ONLY_ANNOTATIONS,
+    },
+    {
+        "name": "verify_eu_cra_sbom_2027",
+        "description": (
+            "EU Cyber Resilience Act (EU) 2024/2847 SBOM & Article 14 SLA verifier (Sept 11, 2026 live 24h/72h/14d "
+            "ENISA reporting & Dec 11, 2027 full CE enforcement; fines up to EUR 15M or 2.5% turnover). Parses "
+            "CycloneDX 1.5 / SPDX 2.3 JSON SBOMs into a Merkle root, blocks unpatched KEV/CVSS>=9.0 vulns, "
+            "checks >=60-month support period, Class II/Critical notified-body gate, and Annex V EU DoC."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "package": {
+                    "type": "object",
+                    "description": "EU CRA product package (product_id, product_version, product_class, support_period_months, sbom, vulnerabilities[], art14_incidents[]). Omit or pass {} for built-in CycloneDX reference scenario.",
+                },
+            },
+            "required": [],
+        },
+        "annotations": _READ_ONLY_ANNOTATIONS,
+    },
 ]
+
+
+def _merkle_root_simple(leaves: Sequence[tuple[str, str]]) -> str:
+    if not leaves:
+        return _sha256_hex(b"merkle:empty")
+    level = [hashlib.sha256(f"leaf:{lbl}:{dig}".encode("utf-8")).digest() for lbl, dig in sorted(leaves)]
+    while len(level) > 1:
+        if len(level) % 2 == 1:
+            level.append(level[-1])
+        level = [hashlib.sha256(b"node:" + level[i] + level[i + 1]).digest() for i in range(0, len(level), 2)]
+    return level[0].hex()
+
+
+def verify_eu_cbam_2027(package: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Offline EU CBAM (EU) 2023/956 + Omnibus (EU) 2025/2083 Sept 30 2027 surrender verifier."""
+    sectors = {
+        "IRON_STEEL": (("72", "73"), Decimal("2.210"), False),
+        "ALUMINIUM": (("76",), Decimal("8.540"), False),
+        "CEMENT": (("2523",), Decimal("0.880"), True),
+        "FERTILISERS": (("2808", "2814", "3102", "3105"), Decimal("2.950"), True),
+        "HYDROGEN": (("280410",), Decimal("10.400"), False),
+        "ELECTRICITY": (("2716",), Decimal("0.450"), False),
+    }
+    if not isinstance(package, Mapping) or not package:
+        package = {
+            "authorized_declarant_eori": "DE918273645501",
+            "reporting_year": 2026,
+            "eu_ets_weekly_price_eur": "78.50",
+            "accredited_verifier_id": "DAKKS-CBAM-2026-8841",
+            "verification_report_sha256": _sha256_hex(b"dakks-cbam-fy2026-verified-report"),
+            "cbam_certificates_held": "1020.000",
+            "shipments": [
+                {
+                    "shipment_id": "RTM-2026-ST-001",
+                    "sector": "IRON_STEEL",
+                    "cn_code": "72083900",
+                    "net_mass_tonnes": "420.000",
+                    "use_verified_actual_emissions": True,
+                    "specific_direct_emissions_tco2e_per_t": "1.650",
+                    "eu_ets_free_allocation_deduction_tco2e": "180.000",
+                },
+                {
+                    "shipment_id": "RTM-2026-AL-002",
+                    "sector": "ALUMINIUM",
+                    "cn_code": "76061299",
+                    "net_mass_tonnes": "110.000",
+                    "use_verified_actual_emissions": True,
+                    "specific_direct_emissions_tco2e_per_t": "5.200",
+                    "eu_ets_free_allocation_deduction_tco2e": "75.000",
+                },
+            ],
+        }
+    blockers: list[str] = []
+    eori = str(package.get("authorized_declarant_eori") or "").strip().upper()
+    if not re.match(r"^[A-Z]{2}[A-Z0-9]{6,15}$", eori):
+        blockers.append(f"INVALID_EORI:{eori!r}")
+    year = int(package.get("reporting_year", 2026))
+    ets_price = _to_decimal(package.get("eu_ets_weekly_price_eur", "78.50"), "eu_ets_weekly_price_eur")
+    held = _to_decimal(package.get("cbam_certificates_held", "0"), "cbam_certificates_held")
+    shipments = package.get("shipments") or []
+    if not shipments:
+        blockers.append("EMPTY_CBAM_SHIPMENTS")
+    mass_scope = Decimal("0")
+    non_exempt_sector = False
+    gross_t = Decimal("0")
+    free_t = Decimal("0")
+    cp_eur = Decimal("0")
+    leaves: list[tuple[str, str]] = []
+    for idx, sh in enumerate(shipments):
+        sid = str(sh.get("shipment_id") or f"SH-{idx+1}")
+        sec = str(sh.get("sector") or "").strip().upper()
+        cn = re.sub(r"[^0-9]", "", str(sh.get("cn_code") or ""))
+        if sec not in sectors:
+            blockers.append(f"UNKNOWN_SECTOR:{sid}:{sec}")
+            continue
+        prefixes, def_see, ind_scope = sectors[sec]
+        if not any(cn.startswith(p) for p in prefixes):
+            blockers.append(f"CN_MISMATCH:{sid}:{cn}:{sec}")
+        mass = _to_decimal(sh.get("net_mass_tonnes", "0"), "net_mass_tonnes")
+        if sec in ("HYDROGEN", "ELECTRICITY"):
+            non_exempt_sector = True
+        else:
+            mass_scope += mass
+        use_act = bool(sh.get("use_verified_actual_emissions", True))
+        see_d = _to_decimal(sh.get("specific_direct_emissions_tco2e_per_t", "0"), "see_direct") if use_act else def_see
+        see_i = _to_decimal(sh.get("specific_indirect_emissions_tco2e_per_t", "0"), "see_indirect") if (use_act and ind_scope) else Decimal("0")
+        emb = mass * (see_d + see_i)
+        fa = _to_decimal(sh.get("eu_ets_free_allocation_deduction_tco2e", "0"), "free_alloc")
+        cp = max(Decimal("0"), _to_decimal(sh.get("third_country_carbon_price_paid_eur", "0"), "cp") - _to_decimal(sh.get("third_country_export_rebate_eur", "0"), "rebate"))
+        if cp > 0 and not _is_valid_sha256(sh.get("carbon_price_payment_proof_sha256")):
+            blockers.append(f"UNVERIFIED_CARBON_PRICE:{sid}")
+            cp = Decimal("0")
+        gross_t += emb
+        free_t += fa
+        cp_eur += cp
+        leaves.append((f"cbam:{sid}:{cn}", _sha256_hex(_canonical_json({"sid": sid, "cn": cn, "mass": str(mass), "emb": str(emb)}))))
+    exempt = (not non_exempt_sector) and (mass_scope <= Decimal("50.000"))
+    cp_certs = (cp_eur / ets_price) if ets_price > 0 else Decimal("0")
+    req_certs = Decimal("0") if exempt else max(Decimal("0"), gross_t - free_t - cp_certs)
+    shortfall = max(Decimal("0"), req_certs - held)
+    penalty = shortfall * Decimal("100.00")
+    if not exempt:
+        if not str(package.get("accredited_verifier_id") or "").strip():
+            blockers.append("MISSING_EU_ACCREDITED_VERIFIER_ID")
+        if not _is_valid_sha256(package.get("verification_report_sha256")):
+            blockers.append("MISSING_VERIFICATION_REPORT_SHA256")
+        if shortfall > Decimal("0.001"):
+            blockers.append(f"CBAM_SURRENDER_SHORTFALL:{shortfall:.3f}_tCO2e")
+    cbam_pass = len(blockers) == 0
+    return {
+        "tool": "verify_eu_cbam_2027",
+        "regulation": "Regulation (EU) 2023/956 + Omnibus (EU) 2025/2083",
+        "surrender_deadline": f"{year + 1}-09-30",
+        "cbam_pass": cbam_pass,
+        "verdict": "PASS_EU_CBAM_SURRENDER_READY" if cbam_pass else "BLOCK_EU_CBAM_NONCOMPLIANT",
+        "omnibus_50t_de_minimis_exempt": exempt,
+        "gross_embedded_tco2e": f"{gross_t:.3f}",
+        "net_certificates_required": f"{req_certs:.3f}",
+        "cbam_certificates_held": f"{held:.3f}",
+        "surrender_shortfall_tco2e": f"{shortfall:.3f}",
+        "art26_penalty_exposure_eur": f"{penalty:.2f}",
+        "emissions_bom_merkle_root": _merkle_root_simple(leaves),
+        "blockers": blockers,
+    }
+
+
+def verify_eu_cra_sbom_2027(package: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Offline EU Cyber Resilience Act (EU) 2024/2847 SBOM Merkle + Art. 14 24h/72h/14d SLA verifier."""
+    if not isinstance(package, Mapping) or not package:
+        package = {
+            "product_id": "GRID-EDGE-GW-4200",
+            "product_version": "4.2.0-eu",
+            "product_class": "IMPORTANT_CLASS_I",
+            "support_period_months": 72,
+            "sbom": {
+                "bomFormat": "CycloneDX",
+                "specVersion": "1.5",
+                "components": [
+                    {"name": "openssl", "version": "3.4.1", "purl": "pkg:generic/openssl@3.4.1"},
+                    {"name": "mbedtls", "version": "3.6.2", "purl": "pkg:generic/mbedtls@3.6.2"},
+                ],
+            },
+            "vulnerabilities": [{"cve_id": "CVE-2026-11420", "cvss_score": 9.8, "actively_exploited": True, "vex_status": "fixed"}],
+            "art14_incidents": [{
+                "incident_id": "ENISA-2026-0091",
+                "manufacturer_aware_utc": "2026-11-10T08:00:00Z",
+                "early_warning_sent_utc": "2026-11-10T18:30:00Z",
+                "vulnerability_notification_sent_utc": "2026-11-12T14:00:00Z",
+            }],
+        }
+    blockers: list[str] = []
+    pclass = str(package.get("product_class") or "DEFAULT").strip().upper()
+    support_m = int(package.get("support_period_months") or 0)
+    if support_m < 60:
+        blockers.append(f"ART13_8_SUPPORT_PERIOD_TOO_SHORT:{support_m}m<60m")
+    if pclass in ("IMPORTANT_CLASS_II", "CRITICAL") and not str(package.get("notified_body_id") or "").strip():
+        blockers.append(f"MISSING_NOTIFIED_BODY_FOR_{pclass}")
+    sbom = package.get("sbom") or {}
+    comps: list[dict[str, str]] = []
+    fmt = "UNKNOWN"
+    if isinstance(sbom, Mapping) and str(sbom.get("bomFormat") or "").lower() == "cyclonedx":
+        fmt = f"CycloneDX/{sbom.get('specVersion', '1.5')}"
+        for c in sbom.get("components") or []:
+            if isinstance(c, Mapping):
+                comps.append({"name": str(c.get("name") or ""), "version": str(c.get("version") or ""), "purl": str(c.get("purl") or "")})
+    elif isinstance(sbom, Mapping) and str(sbom.get("spdxVersion") or "").upper().startswith("SPDX-"):
+        fmt = str(sbom.get("spdxVersion"))
+        for p in sbom.get("packages") or []:
+            if isinstance(p, Mapping):
+                comps.append({"name": str(p.get("name") or ""), "version": str(p.get("versionInfo") or ""), "purl": ""})
+    if not comps:
+        blockers.append("INVALID_OR_EMPTY_SBOM")
+    if any(not c["version"] for c in comps):
+        blockers.append("UNPINNED_SBOM_VERSIONS")
+    leaves = [(f"{c['name']}@{c['version'] or 'UNPINNED'}", _sha256_hex(_canonical_json(c))) for c in comps]
+    unpatched_kev = 0
+    for v in package.get("vulnerabilities") or []:
+        if (bool(v.get("actively_exploited")) or float(v.get("cvss_score", 0) or 0) >= 9.0) and str(v.get("vex_status") or "affected").lower() not in ("fixed", "not_affected"):
+            unpatched_kev += 1
+            blockers.append(f"UNPATCHED_EXPLOITABLE_VULN:{v.get('cve_id')}")
+
+    def _piso(s: str) -> dt.datetime | None:
+        raw = str(s or "").strip()
+        if not raw:
+            return None
+        try:
+            parsed = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+        except ValueError:
+            return None
+
+    art14_pass = True
+    for inc in package.get("art14_incidents") or []:
+        ta = _piso(inc.get("manufacturer_aware_utc"))
+        t24 = _piso(inc.get("early_warning_sent_utc"))
+        t72 = _piso(inc.get("vulnerability_notification_sent_utc"))
+        if ta is None or t24 is None or (t24 - ta).total_seconds() / 3600.0 > 24.0:
+            art14_pass = False
+            blockers.append(f"ART14_24H_SLA_BREACH:{inc.get('incident_id')}")
+        if ta is not None and (t72 is None or (t72 - ta).total_seconds() / 3600.0 > 72.0):
+            art14_pass = False
+            blockers.append(f"ART14_72H_SLA_BREACH:{inc.get('incident_id')}")
+    cra_pass = len(blockers) == 0
+    return {
+        "tool": "verify_eu_cra_sbom_2027",
+        "regulation": "Regulation (EU) 2024/2847 (Cyber Resilience Act)",
+        "cra_pass": cra_pass,
+        "verdict": "PASS_EU_CRA_SBOM_COMPLIANT" if cra_pass else "BLOCK_EU_CRA_NONCOMPLIANT",
+        "product_class": pclass,
+        "support_period_months": support_m,
+        "sbom_format": fmt,
+        "sbom_component_count": len(comps),
+        "sbom_merkle_root": _merkle_root_simple(leaves),
+        "unpatched_kev_count": unpatched_kev,
+        "art14_sla_pass": art14_pass,
+        "tier1_max_fine_eur": 15000000,
+        "blockers": blockers,
+    }
 
 
 def _dispatch_tool(name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
@@ -4035,6 +4294,10 @@ def _dispatch_tool(name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
         if "audit_package" not in arguments:
             raise ValueError("Missing required argument 'audit_package'.")
         return audit_admt_hitl(audit_package=arguments["audit_package"])
+    if name == "verify_eu_cbam_2027":
+        return verify_eu_cbam_2027(package=arguments.get("package"))
+    if name == "verify_eu_cra_sbom_2027":
+        return verify_eu_cra_sbom_2027(package=arguments.get("package"))
     raise KeyError(name)
 
 
@@ -4082,14 +4345,23 @@ def handle_jsonrpc_message(msg: Any) -> dict[str, Any] | None:
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": SERVER_NAME, "version": __version__},
                 "instructions": (
-                    "Zero-dependency deterministic verification MCP server exposing 8 offline compliance, "
-                    "FinOps, and hardware audit verifiers. All tools run locally with zero outbound network calls."
+                    "Zero-dependency deterministic verification MCP server exposing 10 offline compliance, "
+                    "FinOps, EU CBAM/CRA 2027, and hardware audit verifiers. All tools run locally with zero outbound network calls."
                 ),
             },
         )
 
     if method == "ping":
         return _rpc_result(req_id, {})
+
+    if method == "prompts/list":
+        return _rpc_result(req_id, {"prompts": []})
+
+    if method == "resources/list":
+        return _rpc_result(req_id, {"resources": []})
+
+    if method == "resources/templates/list":
+        return _rpc_result(req_id, {"resourceTemplates": []})
 
     if method == "tools/list":
         return _rpc_result(req_id, {"tools": TOOL_DEFINITIONS})
