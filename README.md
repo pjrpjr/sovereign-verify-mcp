@@ -6,16 +6,25 @@
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20(Pure%20Stdlib)-0ea5e9.svg)](sovereign_verify_mcp.py)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2024--11--05-a78bfa.svg)](https://spec.modelcontextprotocol.io/)
 
-**Zero-dependency, pure Python 3 standard-library Model Context Protocol (MCP) server** exposing **8 deterministic, fail-closed verification & compliance tools** over JSON-RPC 2.0 stdio (`2024-11-05`).
+**Zero-dependency, pure Python 3 standard-library Model Context Protocol (MCP) server** exposing **14 deterministic, fail-closed verification & 2026–2028 regulatory compliance tools** over JSON-RPC 2.0 `stdio` and Streamable HTTP (`--http`), published as `io.github.pjrpjr/sovereign-verify-mcp` (`v0.5.0`) on the Official MCP Registry and GHCR (`ghcr.io/pjrpjr/sovereign-verify-mcp:0.5.0`).
 
 Run it in 2 seconds with zero API keys, zero pip dependencies, and zero outbound network calls:
 
 ```bash
+# Option A: uvx (zero install)
 uvx --from git+https://github.com/pjrpjr/sovereign-verify-mcp sovereign-verify-mcp
+
+# Option B: Official MCP Registry OCI image (Docker / Podman)
+docker run -i --rm ghcr.io/pjrpjr/sovereign-verify-mcp:0.5.0
+
+# Option C: Local Streamable HTTP MCP endpoint
+python3 sovereign_verify_mcp.py --http 8080
 ```
 
-- **Interactive Config Generator & Live 8-Tool Inspector (Zero-CDN Dark Mode)**: [https://pjrpjr.github.io/sovereign-verify-mcp/](https://pjrpjr.github.io/sovereign-verify-mcp/)
-- **Sovereign Proof Hub (All 8 Standalone MIT Toolkits)**: [https://pjrpjr.github.io/sovereign-hub/](https://pjrpjr.github.io/sovereign-hub/)
+- **Official MCP Registry**: `io.github.pjrpjr/sovereign-verify-mcp`
+- **Interactive Config Generator & Live Inspector**: [https://pjrpjr.github.io/sovereign-verify-mcp/](https://pjrpjr.github.io/sovereign-verify-mcp/)
+- **Sovereign Proof Hub (22 MIT Toolkits + Live x402 Oracles)**: [https://pjrpjr.github.io/](https://pjrpjr.github.io/)
+- **CI/CD GitHub Action & pre-commit Gate**: [pjrpjr/sovereign-verify-action](https://github.com/pjrpjr/sovereign-verify-action)
 
 ---
 
@@ -99,9 +108,9 @@ args = ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "soverei
 
 ---
 
-## 8 Deterministic Verification Tools Exposed
+## 14 Deterministic Verification Tools Exposed
 
-All 8 tools are strictly **read-only, offline, idempotent, and pure Python 3 stdlib** (`dependencies = []`):
+All 14 tools are strictly **read-only, offline, idempotent, and pure Python 3 stdlib** (`dependencies = []`):
 
 | # | MCP Tool Name | Verification Scope & Fail-Closed Guarantees | Standalone MIT Sibling |
 |---|---|---|---|
@@ -113,6 +122,12 @@ All 8 tools are strictly **read-only, offline, idempotent, and pure Python 3 std
 | 6 | `verify_machlog_1230_sbom` | EU Machinery Regulation (EU) 2023/1230 (2027-01-20 cliff) Art. 18 PLC safety baseline diff across Siemens TIA, Beckhoff TwinSAFE, Pilz PNOZ, Rockwell L5X, and CODESYS/ROS2 exports + Annex IV & EU CRA 2024/2847 Annex VII CycloneDX/SPDX + OpenVEX v0.2.0 CVE triage. | [machlog-1230-lite](https://github.com/pjrpjr/machlog-1230-lite) |
 | 7 | `verify_bess_dpp` | EU Battery Regulation (EU) 2023/1542 Art. 77 (2027-02-18 cliff) BESS SAT external revenue meter vs OEM BMS SOH anti-tamper cross-verifier (exact Decimal trapezoidal integration across 6 OEM CSV templates) and 70-field JSON-LD Digital Battery Passport Day-1 completeness gate. | [bess-passport-lite](https://github.com/pjrpjr/bess-passport-lite) |
 | 8 | `audit_admt_hitl` | California CPPA ADMT (2027-01-01) & EU AI Act Annex III (2027-12-02) zero-PII synthetic canary & meaningful human review verifier (`override_rate`, `canary_catch_rate`, latency percentiles, opt-out zero-webhook isolation) with Kovel privilege-safe non-accusatory wording. | [humangate-admt-lite](https://github.com/pjrpjr/humangate-admt-lite) |
+| 9 | `verify_eu_cbam_2027` | EU CBAM `(EU) 2023/956` + `(EU) 2025/2083` 2027-09-30 surrender verifier: 50t single-mass de minimis exemption, CN-code embedded emissions, EU ETS free-allocation deduction, Q2 quarterly 50% holding floor, and exact Decimal certificate shortfall & €100/tCO2e penalty modeling. | [cbam-seal-2027-lite](https://github.com/pjrpjr/cbam-seal-2027-lite) |
+| 10 | `verify_eu_cra_sbom_2027` | EU Cyber Resilience Act `(EU) 2024/2847` Art. 14 24h/72h/14d ENISA CSIRT reporting SLA gate (2026-09-11) + full Annex I/VII CycloneDX/SPDX SBOM + OpenVEX v0.2.0 exploited-CVE fail-closed verification (2027-12-11). | [cra-seal-2027-lite](https://github.com/pjrpjr/cra-seal-2027-lite) |
+| 11 | `verify_eu_ai_act_annex_iv` | EU AI Act `(EU) 2024/1689` Art. 11/12/14/15/43/47 & Annex IV high-risk technical documentation dossier verifier (9/9 Annex IV sections, 6-month Art. 12 logging retention, Art. 14 human override, €15M/3% penalty exposure). | [aia-annex4-lite](https://github.com/pjrpjr/aia-annex4-lite) |
+| 12 | `verify_eu_dora_roi` | EU DORA `(EU) 2022/2554` Art. 28(3) + `(EU) 2024/2956` Register of Information (RoI) & ISO 17442 Mod-97 LEI checksum verifier, Art. 30 contractual mandatory clauses, exit-strategy & concentration-risk audit. | [dora-roi-seal-lite](https://github.com/pjrpjr/dora-roi-seal-lite) |
+| 13 | `verify_eu_nis2_2026` | EU NIS2 `(EU) 2022/2555` Art. 23 24h early warning / 72h notification / 1-month final CSIRT SLA + `(EU) 2024/2690` significance thresholds + 10/10 Art. 21 risk-management controls + Art. 20 management-body accountability. | [nis2-24h-seal-lite](https://github.com/pjrpjr/nis2-24h-seal-lite) |
+| 14 | `verify_sec_cyber_8k` | US SEC Form 8-K Item 1.05 & `17 CFR 229.106` verifier with exact US Federal-Holiday-aware 4-business-day EDGAR deadline math, `without unreasonable delay` audit, DOJ Attorney General written delay gate, and insider-trading blackout verification. | [sec-8k-cyber-lite](https://github.com/pjrpjr/sec-8k-cyber-lite) |
 
 ---
 
@@ -120,7 +135,7 @@ All 8 tools are strictly **read-only, offline, idempotent, and pure Python 3 std
 
 You can explore **`sovereign-verify-mcp`** directly on [Glama MCP Servers](https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp) before installing it locally:
 
-- Browse all 8 deterministic verification tools, their JSON schemas, and check the server's quality score on [https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp](https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp)
+- Browse all 14 deterministic verification tools, their JSON schemas, and check the server's quality score on [https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp](https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp)
 - Test the server interactively online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 [![pjrpjr/sovereign-verify-mcp MCP server](https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp/badges/score.svg)](https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp)
@@ -142,7 +157,7 @@ You can explore **`sovereign-verify-mcp`** directly on [Glama MCP Servers](https
 # Inspect exposed tools and schemas via CLI
 python3 sovereign_verify_mcp.py --list-tools
 
-# Run full subprocess stdio JSON-RPC 2.0 & 8-tool test suite (zero ResourceWarnings)
+# Run full subprocess stdio + Streamable HTTP JSON-RPC 2.0 & 14-tool test suite (zero ResourceWarnings)
 python3 -W error::ResourceWarning -m unittest test_standalone.py -v
 ```
 

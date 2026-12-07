@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/mcp.py": {
+      "includeFiles": "sovereign_verify_mcp.py"
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/mcp" },
+    { "source": "/mcp", "destination": "/api/mcp" },
+    { "source": "/health", "destination": "/api/mcp" },
+    { "source": "/.well-known/mcp.json", "destination": "/api/mcp" }
+  ]
+}

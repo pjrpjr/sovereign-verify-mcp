@@ -1,22 +1,46 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pjrpjr/sovereign-verify-mcp",
-  "description": "Zero-dependency pure Python stdlib MCP server exposing 14 deterministic offline verification & 2026-2028 regulatory compliance tools (Datadog-to-MetricsQL, DOJ Part 202, GPU Escrow, HIPAA Safe Harbor 835/NSA IDR, IRC 45Z, EU Machinery 2023/1230, EU BESS DPP, CA CPPA ADMT, EU CBAM 2027, EU CRA 2024/2847, EU AI Act Annex IV, EU DORA RoI, EU NIS2 Art. 23, US SEC Cyber 8-K).",
+  "title": "Sovereign Verify MCP",
+  "description": "14 zero-dependency compliance & FinOps verifiers: EU AI Act, DORA, NIS2, CBAM, CRA, SEC 8-K, dd2vm.",
+  "version": "0.5.0",
+  "websiteUrl": "https://pjrpjr.github.io/sovereign-verify-mcp/",
   "repository": {
     "url": "https://github.com/pjrpjr/sovereign-verify-mcp",
-    "source": "github"
+    "source": "github",
+    "id": "1486070895"
   },
-  "version": "0.4.0",
-  "websiteUrl": "https://pjrpjr.github.io/sovereign-verify-mcp/",
   "packages": [
     {
-      "registryType": "pypi",
-      "identifier": "sovereign-verify-mcp",
-      "version": "0.4.0",
-      "runtimeHint": "uvx",
+      "registryType": "oci",
+      "identifier": "ghcr.io/pjrpjr/sovereign-verify-mcp:0.5.0",
       "transport": {
         "type": "stdio"
       }
     }
-  ]
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "zero_external_dependencies": true,
+      "tools_count": 14,
+      "tools": [
+        "compile_datadog_to_metricsql",
+        "audit_part202_ads_txt",
+        "grade_gpu_escrow",
+        "scrub_hipaa_safe_harbor_835",
+        "verify_45z_mass_balance",
+        "verify_machlog_1230_sbom",
+        "verify_bess_dpp",
+        "audit_admt_hitl",
+        "verify_eu_cbam_2027",
+        "verify_eu_cra_sbom_2027",
+        "verify_eu_ai_act_annex_iv",
+        "verify_eu_dora_roi",
+        "verify_eu_nis2_2026",
+        "verify_sec_cyber_8k"
+      ],
+      "x402_paid_catalog": "https://store-v2.206.189.67.53.sslip.io/.well-known/agent-card.json",
+      "github_action": "https://github.com/pjrpjr/sovereign-verify-action"
+    }
+  }
 }

@@ -38,8 +38,9 @@ from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 import xml.etree.ElementTree as ET
 import zipfile
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 MCP_PROTOCOL_VERSION = "2024-11-05"
+SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 SERVER_NAME = "sovereign-verify-mcp"
 
 _HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -4714,10 +4715,12 @@ def handle_jsonrpc_message(msg: Any) -> dict[str, Any] | None:
         return None
 
     if method == "initialize":
+        requested = params.get("protocolVersion") if isinstance(params, Mapping) else None
+        negotiated = requested if isinstance(requested, str) and requested in SUPPORTED_PROTOCOL_VERSIONS else MCP_PROTOCOL_VERSION
         return _rpc_result(
             req_id,
             {
-                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "protocolVersion": negotiated,
                 "capabilities": {"tools": {"listChanged": False}},
                 "serverInfo": {"name": SERVER_NAME, "version": __version__},
                 "instructions": (
@@ -4831,24 +4834,142 @@ def serve_stdio(stdin: BinaryIO | None = None, stdout: BinaryIO | None = None) -
     return 0
 
 
+def handle_http_mcp_request(
+    method: str,
+    path: str,
+    raw_body: bytes = b"",
+) -> tuple[int, dict[str, str], bytes]:
+    """Pure-stdlib Streamable HTTP MCP handler (shared by local --http mode and Vercel api/mcp.py)."""
+    base_headers: dict[str, str] = {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Authorization",
+        "X-Sovereign-Verify-Version": __version__,
+    }
+    upper_method = (method or "GET").upper()
+    clean_path = (path or "/").split("?", 1)[0]
+
+    if upper_method == "OPTIONS":
+        return 204, base_headers, b""
+
+    if upper_method == "GET":
+        discovery = {
+            "name": SERVER_NAME,
+            "registry_name": "io.github.pjrpjr/sovereign-verify-mcp",
+            "version": __version__,
+            "status": "ok",
+            "transport": "streamable-http",
+            "endpoint": "/mcp",
+            "protocolVersion": MCP_PROTOCOL_VERSION,
+            "supportedProtocolVersions": list(SUPPORTED_PROTOCOL_VERSIONS),
+            "tools_count": len(TOOL_DEFINITIONS),
+            "tools": [t["name"] for t in TOOL_DEFINITIONS],
+            "repository": "https://github.com/pjrpjr/sovereign-verify-mcp",
+            "website": "https://pjrpjr.github.io/",
+            "x402_paid_oracles": "https://store-v2.206.189.67.53.sslip.io/.well-known/agent-card.json",
+            "path": clean_path,
+        }
+        headers = dict(base_headers)
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        headers["Cache-Control"] = "public, max-age=60"
+        return 200, headers, json.dumps(discovery, ensure_ascii=False, indent=2).encode("utf-8")
+
+    if upper_method != "POST":
+        headers = dict(base_headers)
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        return 405, headers, json.dumps({"error": "Method not allowed; use POST /mcp for JSON-RPC 2.0 or GET for metadata."}).encode("utf-8")
+
+    try:
+        parsed = json.loads(raw_body.decode("utf-8"))
+    except Exception as exc:
+        headers = dict(base_headers)
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        return 400, headers, json.dumps(_rpc_error(None, -32700, f"Parse error: {exc}"), ensure_ascii=False).encode("utf-8")
+
+    headers = dict(base_headers)
+    headers["Content-Type"] = "application/json; charset=utf-8"
+    headers["Mcp-Protocol-Version"] = MCP_PROTOCOL_VERSION
+
+    if isinstance(parsed, list):
+        if not parsed:
+            return 400, headers, json.dumps(_rpc_error(None, -32600, "Invalid Request: empty batch."), ensure_ascii=False).encode("utf-8")
+        responses = [r for r in (handle_jsonrpc_message(item) for item in parsed) if r is not None]
+        if not responses:
+            return 202, base_headers, b""
+        return 200, headers, json.dumps(responses, ensure_ascii=False).encode("utf-8")
+
+    resp = handle_jsonrpc_message(parsed)
+    if resp is None:
+        return 202, base_headers, b""
+    return 200, headers, json.dumps(resp, ensure_ascii=False).encode("utf-8")
+
+
+def serve_http(host: str = "127.0.0.1", port: int = 8080) -> int:
+    """Serve Streamable HTTP MCP over pure Python 3 stdlib http.server."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class _MCPHTTPHandler(BaseHTTPRequestHandler):
+        def _dispatch(self) -> None:
+            length = int(self.headers.get("Content-Length") or "0")
+            body = self.rfile.read(min(max(length, 0), 2 * 1024 * 1024)) if length > 0 else b""
+            status, resp_headers, payload = handle_http_mcp_request(self.command, self.path, body)
+            self.send_response(status)
+            for k, v in resp_headers.items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            if payload:
+                self.wfile.write(payload)
+
+        do_GET = _dispatch
+        do_POST = _dispatch
+        do_OPTIONS = _dispatch
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    httpd = ThreadingHTTPServer((host, port), _MCPHTTPHandler)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog=SERVER_NAME,
         description=(
-            "Zero-dependency pure Python 3 stdlib MCP Server (protocol 2024-11-05) exposing "
-            "8 deterministic offline verification & compliance tools over JSON-RPC 2.0 stdio."
+            "Zero-dependency pure Python 3 stdlib MCP Server (stdio + Streamable HTTP) exposing "
+            "14 deterministic offline verification & 2026-2028 regulatory compliance tools."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "--list-tools",
         action="store_true",
-        help="Print the 8 exposed MCP tool names and schemas as JSON and exit.",
+        help="Print the 14 exposed MCP tool names and schemas as JSON and exit.",
+    )
+    parser.add_argument(
+        "--http",
+        metavar="PORT",
+        type=int,
+        default=None,
+        help="Serve Streamable HTTP MCP on 127.0.0.1:PORT instead of stdio.",
+    )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Bind host when using --http (default: 127.0.0.1).",
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
     if args.list_tools:
         sys.stdout.write(json.dumps({"server": SERVER_NAME, "version": __version__, "protocolVersion": MCP_PROTOCOL_VERSION, "tools": TOOL_DEFINITIONS}, indent=2) + "\n")
         return 0
+    if args.http is not None:
+        return serve_http(host=args.host, port=args.http)
     return serve_stdio()
 
 

@@ -27,13 +27,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Run standalone MCP subprocess & 8-tool unit tests (fail on ResourceWarning)
+      - name: Run standalone MCP subprocess & 14-tool unit tests (fail on ResourceWarning)
         run: python3 -W error::ResourceWarning -m unittest test_standalone.py -v
 
-      - name: Verify CLI --list-tools exposes all 8 deterministic verification tools
+      - name: Verify CLI --list-tools exposes all 14 deterministic verification tools
         run: |
           python3 sovereign_verify_mcp.py --list-tools > /tmp/mcp_tools.json
-          python3 -c 'import json; d=json.load(open("/tmp/mcp_tools.json")); assert d["protocolVersion"]=="2024-11-05" and len(d["tools"])==8'
+          python3 -c 'import json; d=json.load(open("/tmp/mcp_tools.json")); assert d["protocolVersion"]=="2024-11-05" and len(d["tools"])==14'
 
       - name: Validate pyproject.toml metadata & zero external dependencies
         run: |

@@ -283,7 +283,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             [sys.executable, "-W", "error::ResourceWarning", str(SERVER_SCRIPT), "--version"],
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("sovereign-verify-mcp 0.4.0", ver.stdout)
+        self.assertIn("sovereign-verify-mcp 0.5.0", ver.stdout)
         self.assertEqual(ver.stderr, "")
 
         lst = subprocess.run(
@@ -700,6 +700,46 @@ class TestSovereignVerifyMCP(unittest.TestCase):
         self.assertIn(b"Content-Length:", header)
         parsed = json.loads(body.decode("utf-8"))
         self.assertEqual(parsed, {"jsonrpc": "2.0", "id": 7, "result": {}})
+
+    def test_streamable_http_handler(self) -> None:
+        import sovereign_verify_mcp as svm
+
+        st, hdrs, body = svm.handle_http_mcp_request("GET", "/health")
+        self.assertEqual(st, 200)
+        self.assertEqual(hdrs["Access-Control-Allow-Origin"], "*")
+        meta = json.loads(body.decode("utf-8"))
+        self.assertEqual(meta["version"], "0.5.0")
+        self.assertEqual(meta["tools_count"], 14)
+
+        st_opt, _, _ = svm.handle_http_mcp_request("OPTIONS", "/mcp")
+        self.assertEqual(st_opt, 204)
+
+        init_req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "http-test", "version": "1.0"}},
+        }).encode("utf-8")
+        st_init, _, b_init = svm.handle_http_mcp_request("POST", "/mcp", init_req)
+        self.assertEqual(st_init, 200)
+        self.assertEqual(json.loads(b_init)["result"]["protocolVersion"], "2025-03-26")
+
+        notif = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode("utf-8")
+        st_notif, _, _ = svm.handle_http_mcp_request("POST", "/mcp", notif)
+        self.assertEqual(st_notif, 202)
+
+        call_req = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": "verify_eu_ai_act_annex_iv", "arguments": {}},
+        }).encode("utf-8")
+        st_call, _, b_call = svm.handle_http_mcp_request("POST", "/mcp", call_req)
+        self.assertEqual(st_call, 200)
+        res = json.loads(b_call)["result"]
+        self.assertFalse(res["isError"])
+        payload = json.loads(res["content"][0]["text"])
+        self.assertEqual(payload["verdict"], "PASS_EU_AI_ACT_ANNEX_IV_READY")
 
 
 if __name__ == "__main__":
