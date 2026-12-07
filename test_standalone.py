@@ -33,6 +33,8 @@ EXPECTED_TOOLS = [
     "verify_eu_cra_sbom_2027",
     "verify_eu_ai_act_annex_iv",
     "verify_eu_dora_roi",
+    "verify_eu_nis2_2026",
+    "verify_sec_cyber_8k",
 ]
 
 
@@ -281,7 +283,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             [sys.executable, "-W", "error::ResourceWarning", str(SERVER_SCRIPT), "--version"],
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("sovereign-verify-mcp 0.3.0", ver.stdout)
+        self.assertIn("sovereign-verify-mcp 0.4.0", ver.stdout)
         self.assertEqual(ver.stderr, "")
 
         lst = subprocess.run(
@@ -337,6 +339,17 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             dora_payload = json.loads(dora_resp["result"]["content"][0]["text"])
             self.assertTrue(dora_payload["dora_pass"])
             self.assertEqual(len(dora_payload["financial_entity_lei"]), 20)
+
+            # Gen-9 EU NIS2 & US SEC Cyber 8-K live MCP calls
+            nis2_resp = client.request("tools/call", {"name": "verify_eu_nis2_2026", "arguments": {}})
+            self.assertFalse(nis2_resp["result"]["isError"])
+            self.assertTrue(json.loads(nis2_resp["result"]["content"][0]["text"])["nis2_pass"])
+
+            sec_resp = client.request("tools/call", {"name": "verify_sec_cyber_8k", "arguments": {}})
+            self.assertFalse(sec_resp["result"]["isError"])
+            sec_payload = json.loads(sec_resp["result"]["content"][0]["text"])
+            self.assertTrue(sec_payload["sec_8k_pass"])
+            self.assertEqual(sec_payload["statutory_4bd_deadline"], "2026-12-01")
 
             list_resp = client.request("tools/list")
             tools = list_resp["result"]["tools"]
