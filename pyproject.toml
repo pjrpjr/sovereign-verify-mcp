@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sovereign-verify-mcp"
-version = "0.6.0"
-description = "Zero-dependency pure Python 3 stdlib MCP Server (protocol 2024-11-05) exposing 14 deterministic offline verification & 2026-2028 regulatory compliance tools (incl. EU AI Act, DORA, NIS2, SEC Cyber 8-K, CBAM, CRA, HIPAA NSA, Datadog-to-MetricsQL) over stdio JSON-RPC 2.0"
+version = "0.7.0"
+description = "Zero-dependency pure Python 3 stdlib MCP Server (protocol 2024-11-05/2025-06-18) exposing 14 deterministic offline compliance tools + hosted Streamable HTTP x402/Creem clearing endpoints"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"

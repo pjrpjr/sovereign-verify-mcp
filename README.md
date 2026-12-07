@@ -6,22 +6,27 @@
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20(Pure%20Stdlib)-0ea5e9.svg)](sovereign_verify_mcp.py)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2024--11--05-a78bfa.svg)](https://spec.modelcontextprotocol.io/)
 
-**Zero-dependency, pure Python 3 standard-library Model Context Protocol (MCP) server** exposing **14 deterministic, fail-closed verification & 2026–2028 regulatory compliance tools** Over JSON-RPC 2.0 `stdio` and Streamable HTTP (`--http`), published as `io.github.pjrpjr/sovereign-verify-mcp` (`v0.6.0`) on the Official MCP Registry and GHCR (`ghcr.io/pjrpjr/sovereign-verify-mcp:0.6.0`).
+**Zero-dependency, pure Python 3 standard-library Model Context Protocol (MCP) server** exposing **14 deterministic, fail-closed verification & 2026–2028 regulatory compliance tools** over JSON-RPC 2.0 `stdio` and Streamable HTTP (`--http`), plus hosted remote Streamable HTTP clearing endpoints (`protocol 2025-06-18`) with **Creem card checkout (`$9–$249`)** and **Base USDC `x402`** bilateral Ed25519 + RFC3161 seals — published as `io.github.pjrpjr/sovereign-verify-mcp` (`v0.7.0`) on the Official MCP Registry and GHCR (`ghcr.io/pjrpjr/sovereign-verify-mcp:0.7.0`).
 
-Run it in 2 seconds with zero API keys, zero pip dependencies, and zero outbound network calls:
+Run locally in 2 seconds OR connect immediately to the hosted Streamable HTTP endpoints with zero installation:
 
 ```bash
-# Option A: uvx (zero install)
+# Option A: uvx (zero install, local offline MIT server)
 uvx --from git+https://github.com/pjrpjr/sovereign-verify-mcp sovereign-verify-mcp
 
 # Option B: Official MCP Registry OCI image (Docker / Podman)
-docker run -i --rm ghcr.io/pjrpjr/sovereign-verify-mcp:0.6.0
+docker run -i --rm ghcr.io/pjrpjr/sovereign-verify-mcp:0.7.0
 
 # Option C: Local Streamable HTTP MCP endpoint (/mcp + POST /api/verify + GET /health)
 python3 sovereign_verify_mcp.py --http 8080
+
+# Option D: Hosted Remote Streamable HTTP MCP (0-install, initialize & tools/list HTTP 200)
+# Primary: https://bazaar.fastmesh.dev/x402/cards/sovereign_live_domain_compliance_dossier/mcp
 ```
 
 - **Official MCP Registry**: `io.github.pjrpjr/sovereign-verify-mcp`
+- **Hosted Remote MCP + Glama Connector**: [https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp](https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp)
+- **Fiat Card Checkout (`$9 / $19 / $49 / $79 / $199 / $249` Creem) & Base USDC `x402` Wallet**: [https://bazaar.fastmesh.dev/wallet](https://bazaar.fastmesh.dev/wallet)
 - **Interactive Config Generator & Live Inspector**: [https://pjrpjr.github.io/sovereign-verify-mcp/](https://pjrpjr.github.io/sovereign-verify-mcp/)
 - **Sovereign Proof Hub (22 MIT Toolkits + Live x402 Oracles)**: [https://pjrpjr.github.io/](https://pjrpjr.github.io/)
 - **CI/CD GitHub Action & pre-commit Gate**: [pjrpjr/sovereign-verify-action](https://github.com/pjrpjr/sovereign-verify-action)
@@ -29,6 +34,21 @@ python3 sovereign_verify_mcp.py --http 8080
 ---
 
 ## Quickstart: Client Configurations
+
+### Hosted Remote Streamable HTTP (No Local Install Required)
+
+```json
+{
+  "mcpServers": {
+    "sovereign-verify-remote": {
+      "type": "streamable-http",
+      "url": "https://bazaar.fastmesh.dev/x402/cards/sovereign_live_domain_compliance_dossier/mcp"
+    }
+  }
+}
+```
+
+> Pay per verified judicial receipt ($0 on verification failure) using **Creem Live Card Checkout (`$9 / $19 / $49 / $79 / $199 / $249` at `https://bazaar.fastmesh.dev/wallet`)** or **Base Mainnet USDC `x402`**. Sibling remote `/mcp` endpoints include `sovereign_defi_dora_nis2_protocol_seal/mcp`, `sovereign_supramolecular_chain_sealer/mcp`, `sovereign_eu_dora_roi_sealer/mcp`, `sovereign_eu_ai_act_annex4_sealer/mcp`, and `sovereign_sec_cyber_8k_sealer/mcp` under `https://bazaar.fastmesh.dev/x402/cards/<card_id>/mcp`.
 
 ### Claude Desktop (`claude_desktop_config.json`)
 

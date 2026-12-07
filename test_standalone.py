@@ -283,7 +283,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             [sys.executable, "-W", "error::ResourceWarning", str(SERVER_SCRIPT), "--version"],
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("sovereign-verify-mcp 0.6.0", ver.stdout)
+        self.assertIn("sovereign-verify-mcp 0.7.0", ver.stdout)
         self.assertEqual(ver.stderr, "")
 
         lst = subprocess.run(
@@ -708,7 +708,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(hdrs["Access-Control-Allow-Origin"], "*")
         meta = json.loads(body.decode("utf-8"))
-        self.assertEqual(meta["version"], "0.6.0")
+        self.assertEqual(meta["version"], "0.7.0")
         self.assertEqual(meta["tools_count"], 14)
 
         st_opt, _, _ = svm.handle_http_mcp_request("OPTIONS", "/mcp")
@@ -768,7 +768,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
         self.assertEqual(hdrs_rest["Access-Control-Allow-Origin"], "*")
         rest_payload = json.loads(b_rest.decode("utf-8"))
         self.assertTrue(rest_payload["ok"])
-        self.assertEqual(rest_payload["version"], "0.6.0")
+        self.assertEqual(rest_payload["version"], "0.7.0")
         self.assertEqual(rest_payload["tool"], "compile_datadog_to_metricsql")
 
         st_bad_rest, _, b_bad_rest = svm.handle_http_mcp_request(

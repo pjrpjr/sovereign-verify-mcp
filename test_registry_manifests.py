@@ -91,6 +91,15 @@ class TestRegistryManifests(unittest.TestCase):
         self.assertEqual(meta.get("tools_count"), len(svm.TOOL_DEFINITIONS))
         self.assertEqual(meta.get("tools"), [t["name"] for t in svm.TOOL_DEFINITIONS])
 
+        remotes = server.get("remotes")
+        self.assertIsInstance(remotes, list)
+        self.assertGreaterEqual(len(remotes), 1)
+        for rem in remotes:
+            self.assertEqual(rem.get("type"), "streamable-http")
+            self.assertTrue(str(rem.get("url", "")).startswith("https://bazaar.fastmesh.dev/"))
+        raw_server = (ROOT / "server.json").read_text(encoding="utf-8")
+        self.assertNotIn("206.189.67.53", raw_server)
+
     def test_glama_json_and_readme_listing_contract(self) -> None:
         glama = json.loads((ROOT / "glama.json").read_text(encoding="utf-8"))
         self.assertEqual(glama.get("$schema"), "https://glama.ai/mcp/schemas/server.json")

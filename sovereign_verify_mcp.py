@@ -45,7 +45,7 @@ from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 import xml.etree.ElementTree as ET
 import zipfile
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 SERVER_NAME = "sovereign-verify-mcp"
@@ -5658,7 +5658,7 @@ def _render_http_landing_html() -> bytes:
   </div>
   <div class="card">
     <p><strong>MCP Endpoints:</strong> <code>POST /mcp</code> (JSON-RPC 2.0 + <code>Mcp-Session-Id</code>) · <code>GET /health</code> · <code>POST /api/verify</code></p>
-    <p><a href="https://pjrpjr.github.io/">Sovereign Proof Hub</a> · <a href="https://github.com/pjrpjr/sovereign-verify-mcp">GitHub (MIT)</a> · <a href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp">Glama Listing</a> · <a href="https://store-v2.206.189.67.53.sslip.io/.well-known/agent-card.json">Base Mainnet x402 Clearinghouse</a></p>
+    <p><a href="https://pjrpjr.github.io/">Sovereign Proof Hub</a> · <a href="https://bazaar.fastmesh.dev/wallet">Fiat ($9-$249) &amp; Base USDC Top-Up</a> · <a href="https://github.com/pjrpjr/sovereign-verify-mcp">GitHub (MIT)</a> · <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp">Glama Connector</a> · <a href="https://bazaar.fastmesh.dev/.well-known/agent-card.json">x402 Clearinghouse</a></p>
   </div>
 </div>
 <script>
@@ -5729,7 +5729,9 @@ def handle_http_mcp_request(
             "tools": [t["name"] for t in TOOL_DEFINITIONS],
             "repository": "https://github.com/pjrpjr/sovereign-verify-mcp",
             "website": "https://pjrpjr.github.io/",
-            "x402_paid_oracles": "https://store-v2.206.189.67.53.sslip.io/.well-known/agent-card.json",
+            "x402_paid_oracles": "https://bazaar.fastmesh.dev/.well-known/agent-card.json",
+            "remote_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/sovereign_live_domain_compliance_dossier/mcp",
+            "fiat_checkout": "https://bazaar.fastmesh.dev/wallet",
             "path": clean_path,
         }
         headers = dict(base_headers)

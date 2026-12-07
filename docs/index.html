@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>sovereign-verify-mcp v0.6.0 — 14 Zero-Dep Compliance &amp; FinOps MCP Tools</title>
-<meta name="description" content="Zero-dependency pure Python 3 stdlib MCP server (v0.6.0) exposing 14 deterministic offline compliance &amp; FinOps verification tools over stdio and Streamable HTTP." />
+<title>sovereign-verify-mcp v0.7.0 — 14 Zero-Dep Compliance &amp; FinOps MCP Tools</title>
+<meta name="description" content="Zero-dependency pure Python 3 stdlib MCP server (v0.7.0) with hosted public Streamable HTTP endpoints, Creem fiat checkout ($9-$249), and Base USDC x402 bilateral Ed25519 + RFC3161 seals." />
 <style>
   :root {
     --bg: #FBFBF8;
@@ -58,8 +58,10 @@
     <a class="brand" href="https://pjrpjr.github.io/"><span class="dot"></span>Sovereign Proof Hub / MCP</a>
     <div class="links">
       <a href="#configs">Client Configs</a>
+      <a href="#remote">Remote HTTP + Billing</a>
       <a href="#tools">14 Tools</a>
       <a href="https://pjrpjr.github.io/">30s Live Verifier</a>
+      <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp">Glama Connector</a>
       <a href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp">Glama</a>
       <a href="https://github.com/pjrpjr/sovereign-verify-mcp">GitHub</a>
     </div>
@@ -68,31 +70,50 @@
 
 <main class="wrap">
   <header class="hero">
-    <span class="badge">v0.6.0 · MIT · 0 External Dependencies · Stdio + Streamable HTTP</span>
+    <span class="badge">v0.7.0 · MIT · 0 Dependencies · Stdio + Hosted Streamable HTTP</span>
     <h1>sovereign-verify-mcp</h1>
     <p class="lead">
-      Single-file pure Python 3.10+ MCP server exposing 14 deterministic, fail-closed statutory compliance and FinOps tools (EU AI Act Annex IV, EU DORA RoI, EU NIS2 24h, US SEC 8-K Item 1.05, EU CRA SBOM, EU CBAM, HIPAA NSA IDR, Datadog-to-MetricsQL) with zero outbound network calls.
+      Single-file pure Python 3.10+ MCP server exposing 14 deterministic statutory compliance and FinOps tools (EU AI Act Annex IV, EU DORA RoI, EU NIS2 24h, US SEC 8-K Item 1.05, EU CRA SBOM, EU CBAM, HIPAA NSA IDR, Datadog-to-MetricsQL) locally via stdio or remotely over Streamable HTTP with Creem card checkout ($9–$249) and Base USDC x402 bilateral Ed25519 + RFC3161 seals.
     </p>
     <div class="cta-row">
       <a class="btn btn-primary" href="https://pjrpjr.github.io/">Run 30s Live Check</a>
-      <a class="btn" href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pjrpjr%2Fsovereign-verify-mcp/versions/0.6.0">Official MCP Registry</a>
-      <a class="btn" href="https://github.com/pjrpjr/sovereign-verify-mcp">View Source</a>
+      <a class="btn" href="https://bazaar.fastmesh.dev/wallet">Buy Credits ($9–$249 Card / USDC)</a>
+      <a class="btn" href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp">Glama Connector</a>
+      <a class="btn" href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pjrpjr%2Fsovereign-verify-mcp/versions/0.7.0">Official MCP Registry</a>
     </div>
     <pre>uvx --from git+https://github.com/pjrpjr/sovereign-verify-mcp sovereign-verify-mcp
-docker run -i --rm ghcr.io/pjrpjr/sovereign-verify-mcp:0.6.0
-python3 sovereign_verify_mcp.py --http 8080   # POST /mcp, POST /api/verify, GET /health</pre>
+docker run -i --rm ghcr.io/pjrpjr/sovereign-verify-mcp:0.7.0
+# Hosted Remote Streamable HTTP (protocol 2025-06-18):
+https://bazaar.fastmesh.dev/x402/cards/sovereign_live_domain_compliance_dossier/mcp</pre>
   </header>
 
   <section id="configs">
     <h2>1-Click Client Config</h2>
-    <p class="sub">Select your MCP host to copy a zero-key local stdio configuration.</p>
+    <p class="sub">Connect directly to the hosted Streamable HTTP endpoint or run the zero-dependency MIT server locally.</p>
     <div class="tabs">
-      <button class="tab active" onclick="showCfg('claude', this)">Claude Desktop</button>
+      <button class="tab active" onclick="showCfg('remote', this)">Remote Streamable HTTP</button>
+      <button class="tab" onclick="showCfg('claude', this)">Claude Desktop</button>
       <button class="tab" onclick="showCfg('cursor', this)">Cursor</button>
       <button class="tab" onclick="showCfg('codex', this)">Codex TOML</button>
       <button class="tab" onclick="showCfg('docker', this)">GHCR Docker</button>
     </div>
     <pre id="cfg-box"></pre>
+  </section>
+
+  <section id="remote">
+    <h2>Hosted Remote Streamable HTTP &amp; Dual-Rail Billing</h2>
+    <p class="sub">Zero-auth <code>initialize</code> &amp; <code>tools/list</code> discovery; per-verified-receipt calls ($0 on verification failure) accept Creem fiat card credits (<code>$9</code> / <code>$19</code> / <code>$49</code> / <code>$79</code> / <code>$199</code> / <code>$249</code> at <a href="https://bazaar.fastmesh.dev/wallet">bazaar.fastmesh.dev/wallet</a>) or Base Mainnet USDC <code>x402</code>. Listed on <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp">Glama MCP Connectors</a>.</p>
+    <table>
+      <thead><tr><th>Hosted Streamable HTTP Endpoint</th><th>Clearing Scope</th><th>Per Verified Seal</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">https://bazaar.fastmesh.dev/x402/cards/sovereign_live_domain_compliance_dossier/mcp</td><td>Live domain TLS/DNSSEC/DMARC + DOJ Part 202 + EU NIS2/DORA + DigiCert RFC3161</td><td>$0.15</td></tr>
+        <tr><td class="mono">https://bazaar.fastmesh.dev/x402/cards/sovereign_defi_dora_nis2_protocol_seal/mcp</td><td>8-chain EVM proxy/patch drift + EU DORA Art. 28/30 &amp; NIS2 protocol seal</td><td>$0.15</td></tr>
+        <tr><td class="mono">https://bazaar.fastmesh.dev/x402/cards/sovereign_supramolecular_chain_sealer/mcp</td><td>Cross-regulation Merkle proof graph sealer (48E+CBAM / CRA+PPWR / Financial AI)</td><td>$0.10</td></tr>
+        <tr><td class="mono">https://bazaar.fastmesh.dev/x402/cards/sovereign_eu_dora_roi_sealer/mcp</td><td>EU DORA RoI + live GLEIF ISO 17442 LEI graph + DigiCert RFC3161 seal</td><td>$0.075</td></tr>
+        <tr><td class="mono">https://bazaar.fastmesh.dev/x402/cards/sovereign_eu_ai_act_annex4_sealer/mcp</td><td>EU AI Act Annex IV + Art. 12 SHA-256 log chain bilateral Ed25519 seal</td><td>$0.075</td></tr>
+        <tr><td class="mono">https://bazaar.fastmesh.dev/x402/cards/sovereign_sec_cyber_8k_sealer/mcp</td><td>SEC Form 8-K Item 1.05 + live EDGAR Item 1.05 filing witness &amp; 4-day gate</td><td>$0.075</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <section id="tools">
@@ -121,23 +142,24 @@ python3 sovereign_verify_mcp.py --http 8080   # POST /mcp, POST /api/verify, GET
 </main>
 
 <footer class="wrap">
-  <span>sovereign-verify-mcp v0.6.0 · MIT License</span>
-  <span><a href="https://pjrpjr.github.io/">Sovereign Proof Hub</a> · <a href="https://store-v2.206.189.67.53.sslip.io/.well-known/agent-card.json">x402 Clearinghouse</a> · <a href="https://github.com/pjrpjr/sovereign-verify-action">GitHub Action</a></span>
+  <span>sovereign-verify-mcp v0.7.0 · MIT License</span>
+  <span><a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/sovereign-verify-mcp">Glama Connector</a> · <a href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp">Glama Server</a> · <a href="https://bazaar.fastmesh.dev/wallet">Creem / x402 Wallet</a> · <a href="https://github.com/pjrpjr/sovereign-verify-action">GitHub Action</a></span>
 </footer>
 
 <script>
 const CFGS = {
+  remote: JSON.stringify({mcpServers:{"sovereign-verify-remote":{type:"streamable-http",url:"https://bazaar.fastmesh.dev/x402/cards/sovereign_live_domain_compliance_dossier/mcp"}}}, null, 2),
   claude: JSON.stringify({mcpServers:{"sovereign-verify":{command:"uvx",args:["--from","git+https://github.com/pjrpjr/sovereign-verify-mcp","sovereign-verify-mcp"]}}}, null, 2),
   cursor: JSON.stringify({mcpServers:{"sovereign-verify":{command:"uvx",args:["--from","git+https://github.com/pjrpjr/sovereign-verify-mcp","sovereign-verify-mcp"]}}}, null, 2),
   codex: '[mcp_servers.sovereign-verify]\ncommand = "uvx"\nargs = ["--from", "git+https://github.com/pjrpjr/sovereign-verify-mcp", "sovereign-verify-mcp"]',
-  docker: JSON.stringify({mcpServers:{"sovereign-verify":{command:"docker",args:["run","-i","--rm","ghcr.io/pjrpjr/sovereign-verify-mcp:0.6.0"]}}}, null, 2)
+  docker: JSON.stringify({mcpServers:{"sovereign-verify":{command:"docker",args:["run","-i","--rm","ghcr.io/pjrpjr/sovereign-verify-mcp:0.7.0"]}}}, null, 2)
 };
 function showCfg(k, btn) {
   document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
   document.getElementById("cfg-box").textContent = CFGS[k];
 }
-showCfg("claude");
+showCfg("remote");
 </script>
 </body>
 </html>
