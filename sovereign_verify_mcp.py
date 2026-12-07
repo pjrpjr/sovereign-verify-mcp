@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """sovereign-verify-mcp — Zero-Dependency Pure Python Stdlib MCP Server (Protocol 2024-11-05).
 
-Exposes 8 deterministic, offline verification & compliance tools over JSON-RPC 2.0 stdio:
-  1. compile_datadog_to_metricsql : AST-compile Datadog monitor queries -> MetricsQL with [RED FLAG] quarantine
-  2. audit_part202_ads_txt        : Passive DOJ 28 CFR Part 202 /ads.txt & sellers.json §202.209 audit (objective wording)
-  3. grade_gpu_escrow             : Fail-closed H100/A100/H200 telemetry lemon grader (HBM/ECC/R_th/NVLink/PCIe)
-  4. scrub_hipaa_safe_harbor_835  : Offline HIPAA 45 CFR §164.514(b)(2) X12 835 de-identifier & $15 NSA-IDR estimator
-  5. verify_45z_mass_balance      : IRC §45Z North America (US/CA/MX) feedstock tank mass conservation & GREET checker
-  6. verify_machlog_1230_sbom     : EU Machinery Reg (EU) 2023/1230 Art. 18 safety diff & CycloneDX/OpenVEX CRA triage
-  7. verify_bess_dpp              : EU 2023/1542 external meter vs BMS SOH anti-tamper & 70-field JSON-LD DPP gate
-  8. audit_admt_hitl              : CA CPPA ADMT (2027-01-01) & EU AI Act Annex III zero-PII canary HITL verifier
+Exposes 14 deterministic, offline verification & 2026-2028 regulatory compliance tools
+over JSON-RPC 2.0 stdio and Streamable HTTP (--http):
+  1.  compile_datadog_to_metricsql : AST-compile Datadog monitor queries -> MetricsQL with [RED FLAG] quarantine
+  2.  audit_part202_ads_txt        : Passive DOJ 28 CFR Part 202 /ads.txt & sellers.json §202.209 audit (objective wording)
+  3.  grade_gpu_escrow             : Fail-closed H100/A100/H200 telemetry lemon grader (HBM/ECC/R_th/NVLink/PCIe)
+  4.  scrub_hipaa_safe_harbor_835  : Offline HIPAA 45 CFR §164.514(b)(2) X12 835 de-identifier & $15 NSA-IDR estimator
+  5.  verify_45z_mass_balance      : IRC §45Z North America (US/CA/MX) feedstock tank mass conservation & GREET checker
+  6.  verify_machlog_1230_sbom     : EU Machinery Reg (EU) 2023/1230 Art. 18 safety diff & CycloneDX/OpenVEX CRA triage
+  7.  verify_bess_dpp              : EU 2023/1542 external meter vs BMS SOH anti-tamper & 70-field JSON-LD DPP gate
+  8.  audit_admt_hitl              : CA CPPA ADMT (2027-01-01) & EU AI Act Annex III zero-PII canary HITL verifier
+  9.  verify_eu_cbam_2027          : EU CBAM (EU) 2023/956 + Omnibus (EU) 2025/2083 Sept 30 2027 surrender verifier
+  10. verify_eu_cra_sbom_2027      : EU Cyber Resilience Act (EU) 2024/2847 SBOM Merkle & Art. 14 24h/72h/14d SLA verifier
+  11. verify_eu_ai_act_annex_iv    : EU AI Act (EU) 2024/1689 Annex IV & Art. 12 hash-chained log verifier
+  12. verify_eu_dora_roi           : EU DORA (EU) 2022/2554 & ITS (EU) 2024/2956 RoI & ISO 17442 LEI Mod-97 verifier
+  13. verify_eu_nis2_2026          : EU NIS2 (EU) 2022/2555 Art. 23 24h/72h/30d & Art. 21 verifier
+  14. verify_sec_cyber_8k          : US SEC Form 8-K Item 1.05 4-business-day & 17 CFR 229.106 verifier
 
 Zero external pip dependencies. Zero outbound network calls. MIT License.
 Quickstart:
@@ -105,6 +112,373 @@ def _merkle_root_hex(leaves: Sequence[tuple[str, str]]) -> str:
             next_level.append(hashlib.sha256(b"node:" + level[idx] + level[idx + 1]).digest())
         level = next_level
     return level[0].hex()
+
+
+_OID_SHA256 = "2.16.840.1.101.3.4.2.1"
+_OID_PKCS7_SIGNED_DATA = "1.2.840.113549.1.7.2"
+_OID_ID_CT_TSTINFO = "1.2.840.113549.1.9.16.1.4"
+_OID_PKCS9_CONTENT_TYPE = "1.2.840.113549.1.9.3"
+_OID_PKCS9_MESSAGE_DIGEST = "1.2.840.113549.1.9.4"
+_RFC3161_GENTIME_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d+))?Z$")
+
+
+def _der_read_tlv(data: bytes, offset: int = 0) -> tuple[int, bytes, int]:
+    """Read one strict ASN.1 DER TLV tuple (tag, value_bytes, next_offset)."""
+    if offset < 0 or offset >= len(data):
+        raise ValueError("RFC3161_DER_TRUNCATED")
+    tag = data[offset]
+    if (tag & 0x1F) == 0x1F:
+        raise ValueError("RFC3161_DER_UNSUPPORTED_HIGH_TAG")
+    if offset + 1 >= len(data):
+        raise ValueError("RFC3161_DER_TRUNCATED_LENGTH")
+    len_byte = data[offset + 1]
+    if len_byte == 0x80:
+        raise ValueError("RFC3161_DER_INDEFINITE_LENGTH")
+    if len_byte < 0x80:
+        length = len_byte
+        header_len = 2
+    else:
+        num_bytes = len_byte & 0x7F
+        if num_bytes == 0 or num_bytes > 4:
+            raise ValueError("RFC3161_DER_INVALID_LENGTH_OCTETS")
+        if offset + 2 + num_bytes > len(data):
+            raise ValueError("RFC3161_DER_TRUNCATED_LENGTH")
+        len_octets = data[offset + 2 : offset + 2 + num_bytes]
+        if len_octets[0] == 0:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_LENGTH")
+        length = int.from_bytes(len_octets, "big")
+        if length < 0x80:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_LENGTH")
+        header_len = 2 + num_bytes
+    start = offset + header_len
+    end = start + length
+    if end > len(data):
+        raise ValueError("RFC3161_DER_LENGTH_OVERFLOW")
+    return tag, data[start:end], end
+
+
+def _der_read_all_children(content: bytes) -> list[tuple[int, bytes]]:
+    """Decode every contiguous DER TLV inside a constructed value."""
+    children: list[tuple[int, bytes]] = []
+    pos = 0
+    while pos < len(content):
+        tag, val, pos = _der_read_tlv(content, pos)
+        children.append((tag, val))
+    return children
+
+
+def _der_decode_oid(content: bytes) -> str:
+    """Decode an ASN.1 DER OBJECT IDENTIFIER content octets into dotted string."""
+    if not content:
+        raise ValueError("RFC3161_DER_EMPTY_OID")
+    first = content[0]
+    arcs = [first // 40, first % 40] if first < 80 else [2, first - 80]
+    val = 0
+    in_arc = False
+    for b in content[1:]:
+        if not in_arc and b == 0x80:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_OID")
+        in_arc = True
+        val = (val << 7) | (b & 0x7F)
+        if (b & 0x80) == 0:
+            arcs.append(val)
+            val = 0
+            in_arc = False
+    if in_arc:
+        raise ValueError("RFC3161_DER_TRUNCATED_OID")
+    return ".".join(str(a) for a in arcs)
+
+
+def _der_decode_integer(content: bytes) -> int:
+    """Decode a strict ASN.1 DER INTEGER content octets."""
+    if not content:
+        raise ValueError("RFC3161_DER_EMPTY_INTEGER")
+    if len(content) > 1:
+        if content[0] == 0x00 and (content[1] & 0x80) == 0:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_INTEGER")
+        if content[0] == 0xFF and (content[1] & 0x80) != 0:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_INTEGER")
+    return int.from_bytes(content, "big", signed=True)
+
+
+def _der_parse_algorithm_identifier(alg_bytes: bytes) -> str:
+    """Parse DER AlgorithmIdentifier SEQUENCE and return its OID."""
+    children = _der_read_all_children(alg_bytes)
+    if not children or children[0][0] != 0x06:
+        raise ValueError("RFC3161_DER_INVALID_ALGID")
+    if len(children) > 2:
+        raise ValueError("RFC3161_DER_INVALID_ALGID")
+    if len(children) == 2 and children[1][0] == 0x05 and children[1][1] != b"":
+        raise ValueError("RFC3161_DER_NON_EMPTY_NULL")
+    return _der_decode_oid(children[0][1])
+
+
+def _der_parse_generalized_time(raw: bytes) -> str:
+    """Parse strict DER GeneralizedTime (UTC 'Z') and return canonical ISO-8601."""
+    try:
+        txt = raw.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise ValueError("RFC3161_DER_INVALID_GENTIME") from exc
+    m = _RFC3161_GENTIME_RE.match(txt)
+    if not m:
+        raise ValueError("RFC3161_DER_INVALID_GENTIME")
+    y, mo, d, h, mi, s, frac = m.groups()
+    if frac is not None and frac.endswith("0"):
+        raise ValueError("RFC3161_DER_NON_CANONICAL_GENTIME")
+    micro = int((frac or "").ljust(6, "0")[:6]) if frac else 0
+    parsed = dt.datetime(int(y), int(mo), int(d), int(h), int(mi), int(s), micro, tzinfo=dt.timezone.utc)
+    iso = parsed.isoformat().replace("+00:00", "Z")
+    return iso
+
+
+def _parse_cms_signed_data_tstinfo(content_info_bytes: bytes) -> tuple[bytes, bool]:
+    """Parse CMS ContentInfo(SignedData) for id-ct-TSTInfo and verify SignerInfo messageDigest."""
+    ci_children = _der_read_all_children(content_info_bytes)
+    if len(ci_children) != 2 or ci_children[0][0] != 0x06 or ci_children[1][0] != 0xA0:
+        raise ValueError("RFC3161_INVALID_CMS_CONTENT_INFO")
+    if _der_decode_oid(ci_children[0][1]) != _OID_PKCS7_SIGNED_DATA:
+        raise ValueError("RFC3161_INVALID_CMS_CONTENT_TYPE")
+    sd_tag, sd_content, sd_end = _der_read_tlv(ci_children[1][1], 0)
+    if sd_tag != 0x30 or sd_end != len(ci_children[1][1]):
+        raise ValueError("RFC3161_INVALID_CMS_SIGNED_DATA")
+
+    sd_children = _der_read_all_children(sd_content)
+    if len(sd_children) < 4 or sd_children[0][0] != 0x02 or sd_children[1][0] != 0x31 or sd_children[2][0] != 0x30:
+        raise ValueError("RFC3161_INVALID_CMS_SIGNED_DATA")
+    sd_version = _der_decode_integer(sd_children[0][1])
+    if sd_version not in (1, 3):
+        raise ValueError(f"RFC3161_UNSUPPORTED_CMS_VERSION:{sd_version}")
+
+    alg_oids = [
+        _der_parse_algorithm_identifier(val)
+        for tag, val in _der_read_all_children(sd_children[1][1])
+        if tag == 0x30
+    ]
+    if _OID_SHA256 not in alg_oids:
+        raise ValueError("RFC3161_CMS_SHA256_DIGEST_ALG_MISSING")
+
+    eci_children = _der_read_all_children(sd_children[2][1])
+    if len(eci_children) != 2 or eci_children[0][0] != 0x06 or eci_children[1][0] != 0xA0:
+        raise ValueError("RFC3161_INVALID_ENCAP_CONTENT_INFO")
+    if _der_decode_oid(eci_children[0][1]) != _OID_ID_CT_TSTINFO:
+        raise ValueError("RFC3161_INVALID_ENCAP_CONTENT_TYPE")
+    ec_tag, tst_der, ec_end = _der_read_tlv(eci_children[1][1], 0)
+    if ec_tag != 0x04 or ec_end != len(eci_children[1][1]) or not tst_der:
+        raise ValueError("RFC3161_INVALID_TSTINFO_OCTET_STRING")
+
+    signer_infos_bytes: bytes | None = None
+    for tag, val in sd_children[3:]:
+        if tag in (0xA0, 0xA1):
+            continue
+        if tag == 0x31:
+            signer_infos_bytes = val
+            break
+        raise ValueError("RFC3161_INVALID_CMS_TRAILING_FIELD")
+    if signer_infos_bytes is None:
+        raise ValueError("RFC3161_CMS_SIGNER_INFOS_MISSING")
+
+    signer_infos = _der_read_all_children(signer_infos_bytes)
+    if not signer_infos:
+        raise ValueError("RFC3161_CMS_SIGNER_INFOS_EMPTY")
+
+    tst_digest = hashlib.sha256(tst_der).digest()
+    digest_verified = False
+    for si_tag, si_val in signer_infos:
+        if si_tag != 0x30:
+            raise ValueError("RFC3161_INVALID_SIGNER_INFO")
+        si_parts = _der_read_all_children(si_val)
+        if len(si_parts) < 5 or si_parts[0][0] != 0x02 or si_parts[2][0] != 0x30:
+            raise ValueError("RFC3161_INVALID_SIGNER_INFO")
+        si_ver = _der_decode_integer(si_parts[0][1])
+        if si_ver not in (1, 3):
+            raise ValueError("RFC3161_UNSUPPORTED_SIGNER_VERSION")
+        si_alg = _der_parse_algorithm_identifier(si_parts[2][1])
+        if si_alg != _OID_SHA256:
+            raise ValueError(f"RFC3161_UNSUPPORTED_SIGNER_DIGEST_OID:{si_alg}")
+
+        idx = 3
+        if idx < len(si_parts) and si_parts[idx][0] == 0xA0:
+            attrs = _der_read_all_children(si_parts[idx][1])
+            seen_ct = False
+            for attr_tag, attr_val in attrs:
+                if attr_tag != 0x30:
+                    raise ValueError("RFC3161_INVALID_SIGNED_ATTR")
+                ap = _der_read_all_children(attr_val)
+                if len(ap) != 2 or ap[0][0] != 0x06 or ap[1][0] != 0x31:
+                    raise ValueError("RFC3161_INVALID_SIGNED_ATTR")
+                a_oid = _der_decode_oid(ap[0][1])
+                a_vals = _der_read_all_children(ap[1][1])
+                if len(a_vals) != 1:
+                    raise ValueError("RFC3161_INVALID_SIGNED_ATTR_SET")
+                if a_oid == _OID_PKCS9_CONTENT_TYPE:
+                    if a_vals[0][0] != 0x06 or _der_decode_oid(a_vals[0][1]) != _OID_ID_CT_TSTINFO:
+                        raise ValueError("RFC3161_CMS_ATTR_CONTENT_TYPE_MISMATCH")
+                    seen_ct = True
+                elif a_oid == _OID_PKCS9_MESSAGE_DIGEST:
+                    if a_vals[0][0] != 0x04 or len(a_vals[0][1]) != 32:
+                        raise ValueError("RFC3161_CMS_INVALID_MESSAGE_DIGEST")
+                    if not hmac.compare_digest(a_vals[0][1], tst_digest):
+                        raise ValueError("RFC3161_CMS_MESSAGE_DIGEST_MISMATCH")
+                    digest_verified = True
+            if not seen_ct and digest_verified:
+                raise ValueError("RFC3161_CMS_ATTR_CONTENT_TYPE_MISSING")
+            idx += 1
+
+        if idx + 1 >= len(si_parts) or si_parts[idx][0] != 0x30 or si_parts[idx + 1][0] != 0x04 or not si_parts[idx + 1][1]:
+            raise ValueError("RFC3161_INVALID_SIGNER_SIGNATURE")
+        _der_parse_algorithm_identifier(si_parts[idx][1])
+
+    if not digest_verified:
+        raise ValueError("RFC3161_CMS_MESSAGE_DIGEST_MISSING")
+    return tst_der, True
+
+
+def _parse_tst_info(tst_der: bytes) -> dict[str, Any]:
+    """Parse strict RFC 3161 TSTInfo DER sequence."""
+    outer_tag, tst_content, outer_end = _der_read_tlv(tst_der, 0)
+    if outer_tag != 0x30 or outer_end != len(tst_der):
+        raise ValueError("RFC3161_INVALID_TSTINFO_SEQUENCE")
+    parts = _der_read_all_children(tst_content)
+    if len(parts) < 5:
+        raise ValueError("RFC3161_TRUNCATED_TSTINFO")
+    if parts[0][0] != 0x02 or _der_decode_integer(parts[0][1]) != 1:
+        raise ValueError("RFC3161_UNSUPPORTED_TSTINFO_VERSION")
+    if parts[1][0] != 0x06:
+        raise ValueError("RFC3161_INVALID_POLICY_OID")
+    policy_oid = _der_decode_oid(parts[1][1])
+    if parts[2][0] != 0x30:
+        raise ValueError("RFC3161_INVALID_MESSAGE_IMPRINT")
+    mi_parts = _der_read_all_children(parts[2][1])
+    if len(mi_parts) != 2 or mi_parts[0][0] != 0x30 or mi_parts[1][0] != 0x04:
+        raise ValueError("RFC3161_INVALID_MESSAGE_IMPRINT")
+    hash_oid = _der_parse_algorithm_identifier(mi_parts[0][1])
+    if hash_oid != _OID_SHA256:
+        raise ValueError(f"RFC3161_UNSUPPORTED_HASH_OID:{hash_oid}")
+    hashed_message = mi_parts[1][1]
+    if len(hashed_message) != 32:
+        raise ValueError("RFC3161_INVALID_IMPRINT_LENGTH")
+    if parts[3][0] != 0x02:
+        raise ValueError("RFC3161_INVALID_SERIAL_NUMBER")
+    serial_number = _der_decode_integer(parts[3][1])
+    if serial_number <= 0:
+        raise ValueError("RFC3161_INVALID_SERIAL_NUMBER")
+    if parts[4][0] != 0x18:
+        raise ValueError("RFC3161_INVALID_GENTIME")
+    gen_time_utc = _der_parse_generalized_time(parts[4][1])
+
+    for tag, val in parts[5:]:
+        if tag == 0x01:
+            if len(val) != 1 or val[0] not in (0x00, 0xFF):
+                raise ValueError("RFC3161_INVALID_ORDERING_BOOL")
+        elif tag == 0x02:
+            _der_decode_integer(val)
+        elif tag in (0x30, 0xA0, 0xA1):
+            _der_read_all_children(val)
+        else:
+            raise ValueError("RFC3161_INVALID_TSTINFO_TRAILING_TAG")
+
+    return {
+        "policy_oid": policy_oid,
+        "hash_algorithm_oid": hash_oid,
+        "hashed_message": hashed_message,
+        "serial_number": serial_number,
+        "gen_time_utc": gen_time_utc,
+    }
+
+
+def verify_rfc3161_der(
+    token_der: bytes,
+    expected_sha256: str,
+    *,
+    allow_granted_with_mods: bool = False,
+) -> dict[str, Any]:
+    """Fail-closed pure-stdlib RFC 3161 TimeStampResp / TimeStampToken DER verifier."""
+    exp_clean = str(expected_sha256 or "").strip().lower()
+    base: dict[str, Any] = {
+        "valid": False,
+        "format": "UNKNOWN",
+        "pki_status": None,
+        "hash_algorithm_oid": None,
+        "message_imprint_sha256": None,
+        "expected_sha256": exp_clean,
+        "cms_message_digest_verified": False,
+        "policy_oid": None,
+        "serial_number": None,
+        "gen_time_utc": None,
+        "token_sha256": _sha256_hex(token_der) if isinstance(token_der, (bytes, bytearray)) else "",
+        "error": None,
+    }
+    if not _is_valid_sha256(exp_clean):
+        base["error"] = "RFC3161_INVALID_EXPECTED_SHA256"
+        return base
+    if not isinstance(token_der, (bytes, bytearray)) or not token_der:
+        base["error"] = "RFC3161_EMPTY_TOKEN"
+        return base
+    raw = bytes(token_der)
+    try:
+        outer_tag, outer_val, outer_end = _der_read_tlv(raw, 0)
+        if outer_tag != 0x30 or outer_end != len(raw):
+            raise ValueError("RFC3161_INVALID_OUTER_SEQUENCE")
+        top_children = _der_read_all_children(outer_val)
+        if not top_children:
+            raise ValueError("RFC3161_EMPTY_OUTER_SEQUENCE")
+
+        if top_children[0][0] == 0x06:
+            base["format"] = "TimeStampToken"
+            cms_content = outer_val
+        elif top_children[0][0] == 0x30:
+            base["format"] = "TimeStampResp"
+            status_children = _der_read_all_children(top_children[0][1])
+            if not status_children or status_children[0][0] != 0x02:
+                raise ValueError("RFC3161_INVALID_PKI_STATUS_INFO")
+            pki_status = _der_decode_integer(status_children[0][1])
+            base["pki_status"] = pki_status
+            if not (pki_status == 0 or (pki_status == 1 and allow_granted_with_mods)):
+                raise ValueError(f"RFC3161_PKI_STATUS_REJECTED:{pki_status}")
+            if len(top_children) != 2 or top_children[1][0] != 0x30:
+                raise ValueError("RFC3161_MISSING_TIMESTAMP_TOKEN")
+            cms_content = top_children[1][1]
+        else:
+            raise ValueError("RFC3161_UNRECOGNIZED_DER_STRUCTURE")
+
+        tst_der, cms_ok = _parse_cms_signed_data_tstinfo(cms_content)
+        tst_info = _parse_tst_info(tst_der)
+        imprint_bytes = tst_info["hashed_message"]
+        base.update(
+            {
+                "hash_algorithm_oid": tst_info["hash_algorithm_oid"],
+                "message_imprint_sha256": imprint_bytes.hex(),
+                "cms_message_digest_verified": cms_ok,
+                "policy_oid": tst_info["policy_oid"],
+                "serial_number": tst_info["serial_number"],
+                "gen_time_utc": tst_info["gen_time_utc"],
+            }
+        )
+        if not hmac.compare_digest(imprint_bytes, bytes.fromhex(exp_clean)):
+            raise ValueError("RFC3161_MESSAGE_IMPRINT_MISMATCH")
+        base["valid"] = True
+        return base
+    except ValueError as exc:
+        base["error"] = str(exc)
+        return base
+
+
+def verify_rfc3161_timestamp_token(
+    token_b64: str,
+    expected_sha256: str,
+    *,
+    allow_granted_with_mods: bool = False,
+) -> dict[str, Any]:
+    """Decode base64 RFC 3161 TimeStampResp/TimeStampToken and verify against expected SHA-256."""
+    if not isinstance(token_b64, str) or not token_b64.strip():
+        return verify_rfc3161_der(b"", expected_sha256, allow_granted_with_mods=allow_granted_with_mods)
+    try:
+        raw_der = base64.b64decode(token_b64.strip(), validate=True)
+    except Exception:
+        res = verify_rfc3161_der(b"", expected_sha256, allow_granted_with_mods=allow_granted_with_mods)
+        res["error"] = "RFC3161_INVALID_BASE64"
+        return res
+    return verify_rfc3161_der(raw_der, expected_sha256, allow_granted_with_mods=allow_granted_with_mods)
 
 
 # ============================================================================
@@ -2624,6 +2998,7 @@ def verify_45z_mass_balance(
     greet_summary: Mapping[str, Any] | None = None,
     greet_xlsx_base64: str | None = None,
     expected_greet_sha256: str = "",
+    rfc3161_tsr_base64: str | None = None,
 ) -> dict[str, Any]:
     """IRC §45Z North America (US/CA/MX) feedstock tank mass conservation & GREET workbook checker."""
     if not isinstance(package, Mapping):
@@ -2810,11 +3185,17 @@ def verify_45z_mass_balance(
     if red_flags:
         blockers.append(f"TRANSSHIPMENT_RED_FLAGS(count={len(red_flags)})")
 
+    rfc3161_res: dict[str, Any] | None = None
+    if rfc3161_tsr_base64 is not None:
+        rfc3161_res = verify_rfc3161_timestamp_token(rfc3161_tsr_base64, str(greet.get("greet_workbook_sha256") or ""))
+        if not rfc3161_res["valid"]:
+            blockers.append(f"RFC3161_TIMESTAMP_INVALID:{rfc3161_res['error']}")
+
     est_credit = (eligible_gal * credit_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     clawback = (est_credit * Decimal("1.20")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     passed = greet["hash_lock_verified"] and not greet["errors"] and mass_pass and not red_flags and not missing_docs and not blockers
 
-    return {
+    out: dict[str, Any] = {
         "tool": "verify_45z_mass_balance",
         "quarter": quarter,
         "form637_id": form637_id,
@@ -2845,6 +3226,9 @@ def verify_45z_mass_balance(
         "external_docs_count": len(merkle_leaves),
         "blockers": blockers,
     }
+    if rfc3161_res is not None:
+        out["rfc3161_verification"] = rfc3161_res
+    return out
 
 
 # ============================================================================
@@ -3746,6 +4130,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "description": "Default range window for .as_rate() and .as_count() modifiers.",
                 },
             },
+            "required": [],
         },
         "annotations": _READ_ONLY_ANNOTATIONS,
     },
@@ -3865,6 +4250,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "default": "",
                     "description": "Optional pinned SHA-256 hex digest for official GREET workbook lock verification.",
+                },
+                "rfc3161_tsr_base64": {
+                    "type": "string",
+                    "description": "Optional base64-encoded RFC 3161 TimeStampResp/TimeStampToken DER anchoring the GREET workbook SHA-256.",
                 },
             },
             "required": ["package"],
@@ -4097,6 +4486,373 @@ def _merkle_root_simple(leaves: Sequence[tuple[str, str]]) -> str:
             level.append(level[-1])
         level = [hashlib.sha256(b"node:" + level[i] + level[i + 1]).digest() for i in range(0, len(level), 2)]
     return level[0].hex()
+
+
+_OID_SHA256 = "2.16.840.1.101.3.4.2.1"
+_OID_PKCS7_SIGNED_DATA = "1.2.840.113549.1.7.2"
+_OID_ID_CT_TSTINFO = "1.2.840.113549.1.9.16.1.4"
+_OID_PKCS9_CONTENT_TYPE = "1.2.840.113549.1.9.3"
+_OID_PKCS9_MESSAGE_DIGEST = "1.2.840.113549.1.9.4"
+_RFC3161_GENTIME_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d+))?Z$")
+
+
+def _der_read_tlv(data: bytes, offset: int = 0) -> tuple[int, bytes, int]:
+    """Read one strict ASN.1 DER TLV tuple (tag, value_bytes, next_offset)."""
+    if offset < 0 or offset >= len(data):
+        raise ValueError("RFC3161_DER_TRUNCATED")
+    tag = data[offset]
+    if (tag & 0x1F) == 0x1F:
+        raise ValueError("RFC3161_DER_UNSUPPORTED_HIGH_TAG")
+    if offset + 1 >= len(data):
+        raise ValueError("RFC3161_DER_TRUNCATED_LENGTH")
+    len_byte = data[offset + 1]
+    if len_byte == 0x80:
+        raise ValueError("RFC3161_DER_INDEFINITE_LENGTH")
+    if len_byte < 0x80:
+        length = len_byte
+        header_len = 2
+    else:
+        num_bytes = len_byte & 0x7F
+        if num_bytes == 0 or num_bytes > 4:
+            raise ValueError("RFC3161_DER_INVALID_LENGTH_OCTETS")
+        if offset + 2 + num_bytes > len(data):
+            raise ValueError("RFC3161_DER_TRUNCATED_LENGTH")
+        len_octets = data[offset + 2 : offset + 2 + num_bytes]
+        if len_octets[0] == 0:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_LENGTH")
+        length = int.from_bytes(len_octets, "big")
+        if length < 0x80:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_LENGTH")
+        header_len = 2 + num_bytes
+    start = offset + header_len
+    end = start + length
+    if end > len(data):
+        raise ValueError("RFC3161_DER_LENGTH_OVERFLOW")
+    return tag, data[start:end], end
+
+
+def _der_read_all_children(content: bytes) -> list[tuple[int, bytes]]:
+    """Decode every contiguous DER TLV inside a constructed value."""
+    children: list[tuple[int, bytes]] = []
+    pos = 0
+    while pos < len(content):
+        tag, val, pos = _der_read_tlv(content, pos)
+        children.append((tag, val))
+    return children
+
+
+def _der_decode_oid(content: bytes) -> str:
+    """Decode an ASN.1 DER OBJECT IDENTIFIER content octets into dotted string."""
+    if not content:
+        raise ValueError("RFC3161_DER_EMPTY_OID")
+    first = content[0]
+    arcs = [first // 40, first % 40] if first < 80 else [2, first - 80]
+    val = 0
+    in_arc = False
+    for b in content[1:]:
+        if not in_arc and b == 0x80:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_OID")
+        in_arc = True
+        val = (val << 7) | (b & 0x7F)
+        if (b & 0x80) == 0:
+            arcs.append(val)
+            val = 0
+            in_arc = False
+    if in_arc:
+        raise ValueError("RFC3161_DER_TRUNCATED_OID")
+    return ".".join(str(a) for a in arcs)
+
+
+def _der_decode_integer(content: bytes) -> int:
+    """Decode a strict ASN.1 DER INTEGER content octets."""
+    if not content:
+        raise ValueError("RFC3161_DER_EMPTY_INTEGER")
+    if len(content) > 1:
+        if content[0] == 0x00 and (content[1] & 0x80) == 0:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_INTEGER")
+        if content[0] == 0xFF and (content[1] & 0x80) != 0:
+            raise ValueError("RFC3161_DER_NON_MINIMAL_INTEGER")
+    return int.from_bytes(content, "big", signed=True)
+
+
+def _der_parse_algorithm_identifier(alg_bytes: bytes) -> str:
+    """Parse DER AlgorithmIdentifier SEQUENCE and return its OID."""
+    children = _der_read_all_children(alg_bytes)
+    if not children or children[0][0] != 0x06:
+        raise ValueError("RFC3161_DER_INVALID_ALGID")
+    if len(children) > 2:
+        raise ValueError("RFC3161_DER_INVALID_ALGID")
+    if len(children) == 2 and children[1][0] == 0x05 and children[1][1] != b"":
+        raise ValueError("RFC3161_DER_NON_EMPTY_NULL")
+    return _der_decode_oid(children[0][1])
+
+
+def _der_parse_generalized_time(raw: bytes) -> str:
+    """Parse strict DER GeneralizedTime (UTC 'Z') and return canonical ISO-8601."""
+    try:
+        txt = raw.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise ValueError("RFC3161_DER_INVALID_GENTIME") from exc
+    m = _RFC3161_GENTIME_RE.match(txt)
+    if not m:
+        raise ValueError("RFC3161_DER_INVALID_GENTIME")
+    y, mo, d, h, mi, s, frac = m.groups()
+    if frac is not None and frac.endswith("0"):
+        raise ValueError("RFC3161_DER_NON_CANONICAL_GENTIME")
+    micro = int((frac or "").ljust(6, "0")[:6]) if frac else 0
+    parsed = dt.datetime(int(y), int(mo), int(d), int(h), int(mi), int(s), micro, tzinfo=dt.timezone.utc)
+    iso = parsed.isoformat().replace("+00:00", "Z")
+    return iso
+
+
+def _parse_cms_signed_data_tstinfo(content_info_bytes: bytes) -> tuple[bytes, bool]:
+    """Parse CMS ContentInfo(SignedData) for id-ct-TSTInfo and verify SignerInfo messageDigest."""
+    ci_children = _der_read_all_children(content_info_bytes)
+    if len(ci_children) != 2 or ci_children[0][0] != 0x06 or ci_children[1][0] != 0xA0:
+        raise ValueError("RFC3161_INVALID_CMS_CONTENT_INFO")
+    if _der_decode_oid(ci_children[0][1]) != _OID_PKCS7_SIGNED_DATA:
+        raise ValueError("RFC3161_INVALID_CMS_CONTENT_TYPE")
+    sd_tag, sd_content, sd_end = _der_read_tlv(ci_children[1][1], 0)
+    if sd_tag != 0x30 or sd_end != len(ci_children[1][1]):
+        raise ValueError("RFC3161_INVALID_CMS_SIGNED_DATA")
+
+    sd_children = _der_read_all_children(sd_content)
+    if len(sd_children) < 4 or sd_children[0][0] != 0x02 or sd_children[1][0] != 0x31 or sd_children[2][0] != 0x30:
+        raise ValueError("RFC3161_INVALID_CMS_SIGNED_DATA")
+    sd_version = _der_decode_integer(sd_children[0][1])
+    if sd_version not in (1, 3):
+        raise ValueError(f"RFC3161_UNSUPPORTED_CMS_VERSION:{sd_version}")
+
+    alg_oids = [
+        _der_parse_algorithm_identifier(val)
+        for tag, val in _der_read_all_children(sd_children[1][1])
+        if tag == 0x30
+    ]
+    if _OID_SHA256 not in alg_oids:
+        raise ValueError("RFC3161_CMS_SHA256_DIGEST_ALG_MISSING")
+
+    eci_children = _der_read_all_children(sd_children[2][1])
+    if len(eci_children) != 2 or eci_children[0][0] != 0x06 or eci_children[1][0] != 0xA0:
+        raise ValueError("RFC3161_INVALID_ENCAP_CONTENT_INFO")
+    if _der_decode_oid(eci_children[0][1]) != _OID_ID_CT_TSTINFO:
+        raise ValueError("RFC3161_INVALID_ENCAP_CONTENT_TYPE")
+    ec_tag, tst_der, ec_end = _der_read_tlv(eci_children[1][1], 0)
+    if ec_tag != 0x04 or ec_end != len(eci_children[1][1]) or not tst_der:
+        raise ValueError("RFC3161_INVALID_TSTINFO_OCTET_STRING")
+
+    signer_infos_bytes: bytes | None = None
+    for tag, val in sd_children[3:]:
+        if tag in (0xA0, 0xA1):
+            continue
+        if tag == 0x31:
+            signer_infos_bytes = val
+            break
+        raise ValueError("RFC3161_INVALID_CMS_TRAILING_FIELD")
+    if signer_infos_bytes is None:
+        raise ValueError("RFC3161_CMS_SIGNER_INFOS_MISSING")
+
+    signer_infos = _der_read_all_children(signer_infos_bytes)
+    if not signer_infos:
+        raise ValueError("RFC3161_CMS_SIGNER_INFOS_EMPTY")
+
+    tst_digest = hashlib.sha256(tst_der).digest()
+    digest_verified = False
+    for si_tag, si_val in signer_infos:
+        if si_tag != 0x30:
+            raise ValueError("RFC3161_INVALID_SIGNER_INFO")
+        si_parts = _der_read_all_children(si_val)
+        if len(si_parts) < 5 or si_parts[0][0] != 0x02 or si_parts[2][0] != 0x30:
+            raise ValueError("RFC3161_INVALID_SIGNER_INFO")
+        si_ver = _der_decode_integer(si_parts[0][1])
+        if si_ver not in (1, 3):
+            raise ValueError("RFC3161_UNSUPPORTED_SIGNER_VERSION")
+        si_alg = _der_parse_algorithm_identifier(si_parts[2][1])
+        if si_alg != _OID_SHA256:
+            raise ValueError(f"RFC3161_UNSUPPORTED_SIGNER_DIGEST_OID:{si_alg}")
+
+        idx = 3
+        if idx < len(si_parts) and si_parts[idx][0] == 0xA0:
+            attrs = _der_read_all_children(si_parts[idx][1])
+            seen_ct = False
+            for attr_tag, attr_val in attrs:
+                if attr_tag != 0x30:
+                    raise ValueError("RFC3161_INVALID_SIGNED_ATTR")
+                ap = _der_read_all_children(attr_val)
+                if len(ap) != 2 or ap[0][0] != 0x06 or ap[1][0] != 0x31:
+                    raise ValueError("RFC3161_INVALID_SIGNED_ATTR")
+                a_oid = _der_decode_oid(ap[0][1])
+                a_vals = _der_read_all_children(ap[1][1])
+                if len(a_vals) != 1:
+                    raise ValueError("RFC3161_INVALID_SIGNED_ATTR_SET")
+                if a_oid == _OID_PKCS9_CONTENT_TYPE:
+                    if a_vals[0][0] != 0x06 or _der_decode_oid(a_vals[0][1]) != _OID_ID_CT_TSTINFO:
+                        raise ValueError("RFC3161_CMS_ATTR_CONTENT_TYPE_MISMATCH")
+                    seen_ct = True
+                elif a_oid == _OID_PKCS9_MESSAGE_DIGEST:
+                    if a_vals[0][0] != 0x04 or len(a_vals[0][1]) != 32:
+                        raise ValueError("RFC3161_CMS_INVALID_MESSAGE_DIGEST")
+                    if not hmac.compare_digest(a_vals[0][1], tst_digest):
+                        raise ValueError("RFC3161_CMS_MESSAGE_DIGEST_MISMATCH")
+                    digest_verified = True
+            if not seen_ct and digest_verified:
+                raise ValueError("RFC3161_CMS_ATTR_CONTENT_TYPE_MISSING")
+            idx += 1
+
+        if idx + 1 >= len(si_parts) or si_parts[idx][0] != 0x30 or si_parts[idx + 1][0] != 0x04 or not si_parts[idx + 1][1]:
+            raise ValueError("RFC3161_INVALID_SIGNER_SIGNATURE")
+        _der_parse_algorithm_identifier(si_parts[idx][1])
+
+    if not digest_verified:
+        raise ValueError("RFC3161_CMS_MESSAGE_DIGEST_MISSING")
+    return tst_der, True
+
+
+def _parse_tst_info(tst_der: bytes) -> dict[str, Any]:
+    """Parse strict RFC 3161 TSTInfo DER sequence."""
+    outer_tag, tst_content, outer_end = _der_read_tlv(tst_der, 0)
+    if outer_tag != 0x30 or outer_end != len(tst_der):
+        raise ValueError("RFC3161_INVALID_TSTINFO_SEQUENCE")
+    parts = _der_read_all_children(tst_content)
+    if len(parts) < 5:
+        raise ValueError("RFC3161_TRUNCATED_TSTINFO")
+    if parts[0][0] != 0x02 or _der_decode_integer(parts[0][1]) != 1:
+        raise ValueError("RFC3161_UNSUPPORTED_TSTINFO_VERSION")
+    if parts[1][0] != 0x06:
+        raise ValueError("RFC3161_INVALID_POLICY_OID")
+    policy_oid = _der_decode_oid(parts[1][1])
+    if parts[2][0] != 0x30:
+        raise ValueError("RFC3161_INVALID_MESSAGE_IMPRINT")
+    mi_parts = _der_read_all_children(parts[2][1])
+    if len(mi_parts) != 2 or mi_parts[0][0] != 0x30 or mi_parts[1][0] != 0x04:
+        raise ValueError("RFC3161_INVALID_MESSAGE_IMPRINT")
+    hash_oid = _der_parse_algorithm_identifier(mi_parts[0][1])
+    if hash_oid != _OID_SHA256:
+        raise ValueError(f"RFC3161_UNSUPPORTED_HASH_OID:{hash_oid}")
+    hashed_message = mi_parts[1][1]
+    if len(hashed_message) != 32:
+        raise ValueError("RFC3161_INVALID_IMPRINT_LENGTH")
+    if parts[3][0] != 0x02:
+        raise ValueError("RFC3161_INVALID_SERIAL_NUMBER")
+    serial_number = _der_decode_integer(parts[3][1])
+    if serial_number <= 0:
+        raise ValueError("RFC3161_INVALID_SERIAL_NUMBER")
+    if parts[4][0] != 0x18:
+        raise ValueError("RFC3161_INVALID_GENTIME")
+    gen_time_utc = _der_parse_generalized_time(parts[4][1])
+
+    for tag, val in parts[5:]:
+        if tag == 0x01:
+            if len(val) != 1 or val[0] not in (0x00, 0xFF):
+                raise ValueError("RFC3161_INVALID_ORDERING_BOOL")
+        elif tag == 0x02:
+            _der_decode_integer(val)
+        elif tag in (0x30, 0xA0, 0xA1):
+            _der_read_all_children(val)
+        else:
+            raise ValueError("RFC3161_INVALID_TSTINFO_TRAILING_TAG")
+
+    return {
+        "policy_oid": policy_oid,
+        "hash_algorithm_oid": hash_oid,
+        "hashed_message": hashed_message,
+        "serial_number": serial_number,
+        "gen_time_utc": gen_time_utc,
+    }
+
+
+def verify_rfc3161_der(
+    token_der: bytes,
+    expected_sha256: str,
+    *,
+    allow_granted_with_mods: bool = False,
+) -> dict[str, Any]:
+    """Fail-closed pure-stdlib RFC 3161 TimeStampResp / TimeStampToken DER verifier."""
+    exp_clean = str(expected_sha256 or "").strip().lower()
+    base: dict[str, Any] = {
+        "valid": False,
+        "format": "UNKNOWN",
+        "pki_status": None,
+        "hash_algorithm_oid": None,
+        "message_imprint_sha256": None,
+        "expected_sha256": exp_clean,
+        "cms_message_digest_verified": False,
+        "policy_oid": None,
+        "serial_number": None,
+        "gen_time_utc": None,
+        "token_sha256": _sha256_hex(token_der) if isinstance(token_der, (bytes, bytearray)) else "",
+        "error": None,
+    }
+    if not _is_valid_sha256(exp_clean):
+        base["error"] = "RFC3161_INVALID_EXPECTED_SHA256"
+        return base
+    if not isinstance(token_der, (bytes, bytearray)) or not token_der:
+        base["error"] = "RFC3161_EMPTY_TOKEN"
+        return base
+    raw = bytes(token_der)
+    try:
+        outer_tag, outer_val, outer_end = _der_read_tlv(raw, 0)
+        if outer_tag != 0x30 or outer_end != len(raw):
+            raise ValueError("RFC3161_INVALID_OUTER_SEQUENCE")
+        top_children = _der_read_all_children(outer_val)
+        if not top_children:
+            raise ValueError("RFC3161_EMPTY_OUTER_SEQUENCE")
+
+        if top_children[0][0] == 0x06:
+            base["format"] = "TimeStampToken"
+            cms_content = outer_val
+        elif top_children[0][0] == 0x30:
+            base["format"] = "TimeStampResp"
+            status_children = _der_read_all_children(top_children[0][1])
+            if not status_children or status_children[0][0] != 0x02:
+                raise ValueError("RFC3161_INVALID_PKI_STATUS_INFO")
+            pki_status = _der_decode_integer(status_children[0][1])
+            base["pki_status"] = pki_status
+            if not (pki_status == 0 or (pki_status == 1 and allow_granted_with_mods)):
+                raise ValueError(f"RFC3161_PKI_STATUS_REJECTED:{pki_status}")
+            if len(top_children) != 2 or top_children[1][0] != 0x30:
+                raise ValueError("RFC3161_MISSING_TIMESTAMP_TOKEN")
+            cms_content = top_children[1][1]
+        else:
+            raise ValueError("RFC3161_UNRECOGNIZED_DER_STRUCTURE")
+
+        tst_der, cms_ok = _parse_cms_signed_data_tstinfo(cms_content)
+        tst_info = _parse_tst_info(tst_der)
+        imprint_bytes = tst_info["hashed_message"]
+        base.update(
+            {
+                "hash_algorithm_oid": tst_info["hash_algorithm_oid"],
+                "message_imprint_sha256": imprint_bytes.hex(),
+                "cms_message_digest_verified": cms_ok,
+                "policy_oid": tst_info["policy_oid"],
+                "serial_number": tst_info["serial_number"],
+                "gen_time_utc": tst_info["gen_time_utc"],
+            }
+        )
+        if not hmac.compare_digest(imprint_bytes, bytes.fromhex(exp_clean)):
+            raise ValueError("RFC3161_MESSAGE_IMPRINT_MISMATCH")
+        base["valid"] = True
+        return base
+    except ValueError as exc:
+        base["error"] = str(exc)
+        return base
+
+
+def verify_rfc3161_timestamp_token(
+    token_b64: str,
+    expected_sha256: str,
+    *,
+    allow_granted_with_mods: bool = False,
+) -> dict[str, Any]:
+    """Decode base64 RFC 3161 TimeStampResp/TimeStampToken and verify against expected SHA-256."""
+    if not isinstance(token_b64, str) or not token_b64.strip():
+        return verify_rfc3161_der(b"", expected_sha256, allow_granted_with_mods=allow_granted_with_mods)
+    try:
+        raw_der = base64.b64decode(token_b64.strip(), validate=True)
+    except Exception:
+        res = verify_rfc3161_der(b"", expected_sha256, allow_granted_with_mods=allow_granted_with_mods)
+        res["error"] = "RFC3161_INVALID_BASE64"
+        return res
+    return verify_rfc3161_der(raw_der, expected_sha256, allow_granted_with_mods=allow_granted_with_mods)
 
 
 def verify_eu_cbam_2027(package: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -4349,6 +5105,7 @@ def _dispatch_tool(name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
             greet_summary=arguments.get("greet_summary"),
             greet_xlsx_base64=arguments.get("greet_xlsx_base64"),
             expected_greet_sha256=str(arguments.get("expected_greet_sha256") or ""),
+            rfc3161_tsr_base64=arguments.get("rfc3161_tsr_base64"),
         )
     if name == "verify_machlog_1230_sbom":
         if "package" not in arguments:
@@ -4518,8 +5275,16 @@ def verify_sec_cyber_8k(package: Mapping[str, Any] | None = None) -> dict[str, A
         blockers.append("REG_SK_106_NO_BOARD")
     if bool(package.get("determined_material", True)) and not gov.get("insider_trading_blackout_active"):
         blockers.append("NO_INSIDER_BLACKOUT")
+    rfc3161_res: dict[str, Any] | None = None
+    if "rfc3161_tsr_base64" in package and package.get("rfc3161_tsr_base64") is not None:
+        rfc3161_res = verify_rfc3161_timestamp_token(
+            str(package.get("rfc3161_tsr_base64") or ""),
+            str(package.get("disclosure_committee_minutes_sha256") or ""),
+        )
+        if not rfc3161_res["valid"]:
+            blockers.append(f"RFC3161_MINUTES_TIMESTAMP_INVALID:{rfc3161_res['error']}")
     ok = len(blockers) == 0
-    return {
+    out: dict[str, Any] = {
         "tool": "verify_sec_cyber_8k",
         "regulation": "SEC Form 8-K Item 1.05 & Reg S-K Item 106 (17 CFR 229.106)",
         "sec_8k_pass": ok,
@@ -4528,6 +5293,9 @@ def verify_sec_cyber_8k(package: Mapping[str, Any] | None = None) -> dict[str, A
         "effective_deadline": eff.isoformat() if eff else "",
         "blockers": blockers,
     }
+    if rfc3161_res is not None:
+        out["rfc3161_verification"] = rfc3161_res
+    return out
 
 
 def verify_eu_ai_act_annex_iv(package: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -4594,8 +5362,16 @@ def verify_eu_ai_act_annex_iv(package: Mapping[str, Any] | None = None) -> dict[
     met = package.get("art15_metrics") or {}
     if float(met.get("accuracy_score", 0) or 0) < float(met.get("min_required_accuracy", 0.90) or 0.90):
         blockers.append("ART15_ACCURACY_FAIL")
+    rfc3161_res: dict[str, Any] | None = None
+    if "rfc3161_tsr_base64" in package and package.get("rfc3161_tsr_base64") is not None:
+        rfc3161_res = verify_rfc3161_timestamp_token(
+            str(package.get("rfc3161_tsr_base64") or ""),
+            prev if logs_raw else "",
+        )
+        if not rfc3161_res["valid"]:
+            blockers.append(f"RFC3161_ART12_TIMESTAMP_INVALID:{rfc3161_res['error']}")
     ai_pass = len(blockers) == 0
-    return {
+    out: dict[str, Any] = {
         "tool": "verify_eu_ai_act_annex_iv",
         "regulation": "Regulation (EU) 2024/1689 (EU AI Act)",
         "ai_act_pass": ai_pass,
@@ -4607,6 +5383,9 @@ def verify_eu_ai_act_annex_iv(package: Mapping[str, Any] | None = None) -> dict[
         "max_fine_exposure_eur": 35000000 if hits else 15000000,
         "blockers": blockers,
     }
+    if rfc3161_res is not None:
+        out["rfc3161_verification"] = rfc3161_res
+    return out
 
 
 def _valid_lei_mod97(lei: str) -> bool:
