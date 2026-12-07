@@ -8,6 +8,7 @@
   "rewrites": [
     { "source": "/", "destination": "/api/mcp" },
     { "source": "/mcp", "destination": "/api/mcp" },
+    { "source": "/api/verify", "destination": "/api/mcp" },
     { "source": "/health", "destination": "/api/mcp" },
     { "source": "/.well-known/mcp.json", "destination": "/api/mcp" }
   ]

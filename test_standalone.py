@@ -283,7 +283,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             [sys.executable, "-W", "error::ResourceWarning", str(SERVER_SCRIPT), "--version"],
             capture_output=True, text=True, check=True,
         )
-        self.assertIn("sovereign-verify-mcp 0.5.0", ver.stdout)
+        self.assertIn("sovereign-verify-mcp 0.6.0", ver.stdout)
         self.assertEqual(ver.stderr, "")
 
         lst = subprocess.run(
@@ -708,7 +708,7 @@ class TestSovereignVerifyMCP(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(hdrs["Access-Control-Allow-Origin"], "*")
         meta = json.loads(body.decode("utf-8"))
-        self.assertEqual(meta["version"], "0.5.0")
+        self.assertEqual(meta["version"], "0.6.0")
         self.assertEqual(meta["tools_count"], 14)
 
         st_opt, _, _ = svm.handle_http_mcp_request("OPTIONS", "/mcp")
@@ -734,12 +734,48 @@ class TestSovereignVerifyMCP(unittest.TestCase):
             "method": "tools/call",
             "params": {"name": "verify_eu_ai_act_annex_iv", "arguments": {}},
         }).encode("utf-8")
-        st_call, _, b_call = svm.handle_http_mcp_request("POST", "/mcp", call_req)
+        st_call, hdrs_call, b_call = svm.handle_http_mcp_request(
+            "POST",
+            "/mcp",
+            call_req,
+            request_headers={"Mcp-Session-Id": "client-sess-42"},
+        )
         self.assertEqual(st_call, 200)
+        self.assertEqual(hdrs_call.get("Mcp-Session-Id"), "client-sess-42")
         res = json.loads(b_call)["result"]
         self.assertFalse(res["isError"])
         payload = json.loads(res["content"][0]["text"])
         self.assertEqual(payload["verdict"], "PASS_EU_AI_ACT_ANNEX_IV_READY")
+
+        # v0.6.0: browser GET / renders TG-008 HTML while default GET / returns JSON
+        st_html, hdrs_html, b_html = svm.handle_http_mcp_request(
+            "GET",
+            "/",
+            request_headers={"Accept": "text/html,application/xhtml+xml"},
+        )
+        self.assertEqual(st_html, 200)
+        self.assertIn("text/html", hdrs_html["Content-Type"])
+        self.assertLess(len(b_html), 32768)
+        self.assertIn(b"#FBFBF8", b_html)
+
+        # v0.6.0: POST /api/verify REST endpoint for 30-second client checks
+        rest_req = json.dumps({
+            "tool": "compile_datadog_to_metricsql",
+            "arguments": {"query": "avg:system.cpu.user{env:prod} by {host}"},
+        }).encode("utf-8")
+        st_rest, hdrs_rest, b_rest = svm.handle_http_mcp_request("POST", "/api/verify", rest_req)
+        self.assertEqual(st_rest, 200)
+        self.assertEqual(hdrs_rest["Access-Control-Allow-Origin"], "*")
+        rest_payload = json.loads(b_rest.decode("utf-8"))
+        self.assertTrue(rest_payload["ok"])
+        self.assertEqual(rest_payload["version"], "0.6.0")
+        self.assertEqual(rest_payload["tool"], "compile_datadog_to_metricsql")
+
+        st_bad_rest, _, b_bad_rest = svm.handle_http_mcp_request(
+            "POST", "/api/verify", json.dumps({"tool": "nonexistent"}).encode("utf-8")
+        )
+        self.assertEqual(st_bad_rest, 400)
+        self.assertFalse(json.loads(b_bad_rest.decode("utf-8"))["ok"])
 
 
 if __name__ == "__main__":

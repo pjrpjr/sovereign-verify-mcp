@@ -45,7 +45,7 @@ from typing import Any, BinaryIO, Iterable, Mapping, Sequence
 import xml.etree.ElementTree as ET
 import zipfile
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 MCP_PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 SERVER_NAME = "sovereign-verify-mcp"
@@ -5613,16 +5613,92 @@ def serve_stdio(stdin: BinaryIO | None = None, stdout: BinaryIO | None = None) -
     return 0
 
 
+_TOOL_NAMES_SET = {t["name"] for t in TOOL_DEFINITIONS}
+_HTTP_SESSION_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _render_http_landing_html() -> bytes:
+    """Return compact (<16 KB) TG-008 English-first Streamable HTTP & REST verifier landing page."""
+    tools_opts = "".join(
+        f'<option value="{t["name"]}">{t["name"]}</option>' for t in TOOL_DEFINITIONS
+    )
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Sovereign Verify MCP v{__version__} — Zero-Dep Compliance &amp; FinOps Server</title>
+<style>
+  :root {{ --bg:#FBFBF8; --surface:#F3F3EF; --ink:#10110F; --muted:#555852; --border:#E0E0D8; --accent:#118453; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 var(--sans); padding:32px 20px; }}
+  .wrap {{ max-width:900px; margin:0 auto; }}
+  h1 {{ margin:0 0 8px; font-size:28px; letter-spacing:-0.02em; }}
+  p {{ margin:0 0 16px; color:var(--muted); }}
+  .card {{ background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:18px; margin-bottom:16px; }}
+  .row {{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; align-items:center; }}
+  select, textarea, pre {{ font:13px/1.5 var(--mono); border:1px solid var(--border); border-radius:6px; padding:10px; background:var(--bg); color:var(--ink); }}
+  textarea, pre {{ width:100%; }}
+  pre {{ background:var(--ink); color:#F3F3EF; overflow-x:auto; }}
+  button {{ background:var(--accent); color:#FBFBF8; border:0; border-radius:6px; padding:10px 16px; font:600 14px var(--sans); cursor:pointer; }}
+  a {{ color:var(--accent); text-decoration:none; font-weight:600; }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sovereign Verify MCP v{__version__}</h1>
+  <p>Zero-dependency Python 3 stdlib Streamable HTTP MCP server &amp; REST verifier exposing 14 regulatory compliance and FinOps tools (EU AI Act Annex IV, EU DORA RoI, EU NIS2, US SEC 8-K, EU CRA, EU CBAM, HIPAA NSA IDR, Datadog-to-MetricsQL).</p>
+  <div class="card">
+    <div class="row">
+      <select id="tool">{tools_opts}</select>
+      <button onclick="runVerify()">Verify Offline Now (POST /api/verify)</button>
+    </div>
+    <textarea id="args" rows="4">{{}}</textarea>
+    <pre id="out">Click Verify Offline Now or call POST /mcp (JSON-RPC 2.0) / POST /api/verify.</pre>
+  </div>
+  <div class="card">
+    <p><strong>MCP Endpoints:</strong> <code>POST /mcp</code> (JSON-RPC 2.0 + <code>Mcp-Session-Id</code>) · <code>GET /health</code> · <code>POST /api/verify</code></p>
+    <p><a href="https://pjrpjr.github.io/">Sovereign Proof Hub</a> · <a href="https://github.com/pjrpjr/sovereign-verify-mcp">GitHub (MIT)</a> · <a href="https://glama.ai/mcp/servers/pjrpjr/sovereign-verify-mcp">Glama Listing</a> · <a href="https://store-v2.206.189.67.53.sslip.io/.well-known/agent-card.json">Base Mainnet x402 Clearinghouse</a></p>
+  </div>
+</div>
+<script>
+const SAMPLES = {{
+  compile_datadog_to_metricsql: {{"query": "avg:system.cpu.user{{env:prod}} by {{host}}"}}
+}};
+document.getElementById("tool").addEventListener("change", (e) => {{
+  document.getElementById("args").value = JSON.stringify(SAMPLES[e.target.value] || {{}}, null, 2);
+}});
+document.getElementById("args").value = JSON.stringify(SAMPLES.compile_datadog_to_metricsql, null, 2);
+async function runVerify() {{
+  const out = document.getElementById("out");
+  try {{
+    const tool = document.getElementById("tool").value;
+    const args = JSON.parse(document.getElementById("args").value || "{{}}");
+    const r = await fetch("/api/verify", {{method:"POST", headers:{{"Content-Type":"application/json"}}, body:JSON.stringify({{tool, arguments:args}})}});
+    out.textContent = JSON.stringify(await r.json(), null, 2);
+  }} catch (err) {{
+    out.textContent = String(err);
+  }}
+}}
+</script>
+</body>
+</html>"""
+    return html.encode("utf-8")
+
+
 def handle_http_mcp_request(
     method: str,
     path: str,
     raw_body: bytes = b"",
+    request_headers: Mapping[str, str] | None = None,
 ) -> tuple[int, dict[str, str], bytes]:
-    """Pure-stdlib Streamable HTTP MCP handler (shared by local --http mode and Vercel api/mcp.py)."""
+    """Pure-stdlib Streamable HTTP MCP + REST handler (shared by --http mode and Vercel api/mcp.py)."""
+    req_hdrs = {str(k).lower(): str(v) for k, v in (request_headers or {}).items()}
     base_headers: dict[str, str] = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Authorization",
+        "Access-Control-Expose-Headers": "Mcp-Session-Id, Mcp-Protocol-Version, X-Sovereign-Verify-Version",
         "X-Sovereign-Verify-Version": __version__,
     }
     upper_method = (method or "GET").upper()
@@ -5632,6 +5708,13 @@ def handle_http_mcp_request(
         return 204, base_headers, b""
 
     if upper_method == "GET":
+        accept = req_hdrs.get("accept", "").lower()
+        if clean_path == "/" and "text/html" in accept and "application/json" not in accept:
+            html_headers = dict(base_headers)
+            html_headers["Content-Type"] = "text/html; charset=utf-8"
+            html_headers["Cache-Control"] = "public, max-age=60"
+            return 200, html_headers, _render_http_landing_html()
+
         discovery = {
             "name": SERVER_NAME,
             "registry_name": "io.github.pjrpjr/sovereign-verify-mcp",
@@ -5639,6 +5722,7 @@ def handle_http_mcp_request(
             "status": "ok",
             "transport": "streamable-http",
             "endpoint": "/mcp",
+            "rest_verify_endpoint": "/api/verify",
             "protocolVersion": MCP_PROTOCOL_VERSION,
             "supportedProtocolVersions": list(SUPPORTED_PROTOCOL_VERSIONS),
             "tools_count": len(TOOL_DEFINITIONS),
@@ -5656,7 +5740,7 @@ def handle_http_mcp_request(
     if upper_method != "POST":
         headers = dict(base_headers)
         headers["Content-Type"] = "application/json; charset=utf-8"
-        return 405, headers, json.dumps({"error": "Method not allowed; use POST /mcp for JSON-RPC 2.0 or GET for metadata."}).encode("utf-8")
+        return 405, headers, json.dumps({"error": "Method not allowed; use POST /mcp for JSON-RPC 2.0, POST /api/verify for REST, or GET for metadata."}).encode("utf-8")
 
     try:
         parsed = json.loads(raw_body.decode("utf-8"))
@@ -5665,21 +5749,67 @@ def handle_http_mcp_request(
         headers["Content-Type"] = "application/json; charset=utf-8"
         return 400, headers, json.dumps(_rpc_error(None, -32700, f"Parse error: {exc}"), ensure_ascii=False).encode("utf-8")
 
+    if clean_path == "/api/verify":
+        headers = dict(base_headers)
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        if not isinstance(parsed, Mapping):
+            return 400, headers, json.dumps({"ok": False, "error": "JSON object required: {tool, arguments}"}).encode("utf-8")
+        tool_name = parsed.get("tool")
+        tool_args = parsed.get("arguments")
+        if tool_args is None:
+            tool_args = {}
+        if not isinstance(tool_name, str) or tool_name not in _TOOL_NAMES_SET:
+            return 400, headers, json.dumps(
+                {
+                    "ok": False,
+                    "error": f"Unknown tool: {tool_name!r}",
+                    "available_tools": [t["name"] for t in TOOL_DEFINITIONS],
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+        if not isinstance(tool_args, Mapping):
+            return 400, headers, json.dumps({"ok": False, "tool": tool_name, "error": "'arguments' must be a JSON object"}).encode("utf-8")
+        try:
+            result = _dispatch_tool(tool_name, tool_args)
+        except Exception as exc:
+            return 400, headers, json.dumps(
+                {"ok": False, "tool": tool_name, "error": str(exc)},
+                ensure_ascii=False,
+            ).encode("utf-8")
+        return 200, headers, json.dumps(
+            {
+                "ok": True,
+                "protocol": "rest-v1",
+                "version": __version__,
+                "tool": tool_name,
+                "result": result,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+
+    incoming_sid = req_hdrs.get("mcp-session-id", "").strip()
+    session_id = incoming_sid if _HTTP_SESSION_RE.match(incoming_sid) else f"sv-{secrets.token_hex(12)}"
+
     headers = dict(base_headers)
     headers["Content-Type"] = "application/json; charset=utf-8"
     headers["Mcp-Protocol-Version"] = MCP_PROTOCOL_VERSION
+    headers["Mcp-Session-Id"] = session_id
 
     if isinstance(parsed, list):
         if not parsed:
             return 400, headers, json.dumps(_rpc_error(None, -32600, "Invalid Request: empty batch."), ensure_ascii=False).encode("utf-8")
         responses = [r for r in (handle_jsonrpc_message(item) for item in parsed) if r is not None]
         if not responses:
-            return 202, base_headers, b""
+            notif_headers = dict(base_headers)
+            notif_headers["Mcp-Session-Id"] = session_id
+            return 202, notif_headers, b""
         return 200, headers, json.dumps(responses, ensure_ascii=False).encode("utf-8")
 
     resp = handle_jsonrpc_message(parsed)
     if resp is None:
-        return 202, base_headers, b""
+        notif_headers = dict(base_headers)
+        notif_headers["Mcp-Session-Id"] = session_id
+        return 202, notif_headers, b""
     return 200, headers, json.dumps(resp, ensure_ascii=False).encode("utf-8")
 
 
@@ -5691,7 +5821,12 @@ def serve_http(host: str = "127.0.0.1", port: int = 8080) -> int:
         def _dispatch(self) -> None:
             length = int(self.headers.get("Content-Length") or "0")
             body = self.rfile.read(min(max(length, 0), 2 * 1024 * 1024)) if length > 0 else b""
-            status, resp_headers, payload = handle_http_mcp_request(self.command, self.path, body)
+            status, resp_headers, payload = handle_http_mcp_request(
+                self.command,
+                self.path,
+                body,
+                request_headers=dict(self.headers.items()),
+            )
             self.send_response(status)
             for k, v in resp_headers.items():
                 self.send_header(k, v)

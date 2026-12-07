@@ -3,7 +3,7 @@
   "name": "io.github.pjrpjr/sovereign-verify-mcp",
   "title": "Sovereign Verify MCP",
   "description": "14 zero-dependency compliance & FinOps verifiers: EU AI Act, DORA, NIS2, CBAM, CRA, SEC 8-K, dd2vm.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "websiteUrl": "https://pjrpjr.github.io/sovereign-verify-mcp/",
   "repository": {
     "url": "https://github.com/pjrpjr/sovereign-verify-mcp",
@@ -13,7 +13,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/pjrpjr/sovereign-verify-mcp:0.5.0",
+      "identifier": "ghcr.io/pjrpjr/sovereign-verify-mcp:0.6.0",
       "transport": {
         "type": "stdio"
       }

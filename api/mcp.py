@@ -19,7 +19,12 @@ class handler(BaseHTTPRequestHandler):
         except ValueError:
             length = 0
         body = self.rfile.read(length) if length > 0 else b""
-        status, headers, payload = handle_http_mcp_request(self.command, self.path, body)
+        status, headers, payload = handle_http_mcp_request(
+            self.command,
+            self.path,
+            body,
+            request_headers=dict(self.headers.items()),
+        )
         self.send_response(status)
         for key, value in headers.items():
             self.send_header(key, value)
